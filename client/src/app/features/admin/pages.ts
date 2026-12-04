@@ -54,7 +54,8 @@ export class DashboardPage implements OnInit, OnDestroy {
       <div class="sm">Balance {{inr(found.balance)}} · Principal {{inr(found.principal)}} · Earned {{inr(found.earned)}}</div></div> }
     @if (lookupErr) { <div class="sm" style="color:var(--danger);margin-bottom:10px">{{lookupErr}}</div> }
     <div class="field"><label>{{dir==='credit'?'Add to':'Deduct from'}}</label><select [(ngModel)]="bucket"><option value="auto">{{dir==='credit'?'Principal (default)':'Principal first, then earned'}}</option><option value="principal">Principal only</option><option value="earned">Earned income only</option></select>
-      <span class="hint">{{dir==='credit'?'Principal credits restart the principal lock period. Earned credits are immediately withdrawable.':'Deductions never take the balance below zero.'}}</span></div>
+      <span class="hint">{{dir==='credit'?'Principal credits restart the principal lock period. Earned credits are immediately withdrawable. If the wallet is negative, the credit first clears the negative amount.':'Normally a deduction cannot take the balance below zero. Tick the box below to allow a negative balance.'}}</span></div>
+    @if (dir==='debit') { <label class="row sm mb"><input type="checkbox" [(ngModel)]="neg"> Allow the balance to go below zero (negative balance)</label> }
     <div class="field"><label>Amount (₹)</label><input type="number" min="1" step="0.01" [(ngModel)]="amount" inputmode="decimal"></div>
     <div class="field"><label>Reason (required)</label><textarea [(ngModel)]="reason" placeholder="e.g. Cash deposit received offline" style="min-height:64px"></textarea></div>
     <button type="button" class="btn btn-block" [class.btn-primary]="dir==='credit'" [class.btn-danger]="dir==='debit'" [disabled]="busy" (click)="submit()">{{busy?'Processing…':(dir==='credit'?'Add funds':'Deduct funds')}}</button>
@@ -66,7 +67,7 @@ export class AdjustComponent {
   @Input() open = false; @Input() set wallet(v: string) { if (v) { this.walletId = v; this.lookup(); } }
   @Output() close = new EventEmitter<void>(); @Output() done = new EventEmitter<void>();
   @Input() set direction(v: 'credit' | 'debit') { this.dir = v || 'credit'; }
-  dir: 'credit' | 'debit' = 'credit'; walletId = ''; bucket = 'auto'; amount: number | null = null; reason = ''; found: any = null; lookupErr = ''; busy = false;
+  dir: 'credit' | 'debit' = 'credit'; walletId = ''; bucket = 'auto'; amount: number | null = null; reason = ''; neg = false; found: any = null; lookupErr = ''; busy = false;
   lookup() {
     const id = this.walletId.trim().toUpperCase(); this.found = null; this.lookupErr = ''; if (id.length < 3) return;
     this.api.get<any>(`/admin/wallets/lookup/${encodeURIComponent(id)}`).subscribe({ next: (r) => (this.found = r), error: (e) => (this.lookupErr = e?.error?.message || 'User not found') });
@@ -75,8 +76,8 @@ export class AdjustComponent {
     const id = this.walletId.trim().toUpperCase(); const paise = toPaise(this.amount);
     if (!id) return this.toast.err('Enter a User ID or mobile number'); if (paise < 1) return this.toast.err('Enter a valid amount'); if (this.reason.trim().length < 5) return this.toast.err('Give a reason (at least 5 characters)');
     this.busy = true;
-    this.api.post<any>('/admin/wallets/adjust', { ref: id, direction: this.dir, bucket: this.bucket, amount: paise, reason: this.reason.trim() }).subscribe({
-      next: (r) => { this.busy = false; this.toast.ok(`Done. New balance ${inr(r.balance)}`); this.amount = null; this.reason = ''; this.found = null; this.walletId = ''; this.done.emit(); this.close.emit(); },
+    this.api.post<any>('/admin/wallets/adjust', { ref: id, direction: this.dir, bucket: this.bucket, amount: paise, reason: this.reason.trim(), allowNegative: this.dir === 'debit' && this.neg }).subscribe({
+      next: (r) => { this.busy = false; this.toast.ok(`Done. New balance ${inr(r.balance)}`); this.amount = null; this.reason = ''; this.neg = false; this.found = null; this.walletId = ''; this.done.emit(); this.close.emit(); },
       error: (e) => { this.busy = false; this.toast.err(e); } });
   }
 }
@@ -191,10 +192,12 @@ export class AdminUsersPage implements OnInit {
   @if (loading()) { <app-skeleton [n]="3" [h]="90"/> } @else if (!items().length) { <div class="card"><app-empty title="No services yet" text="Add your first service."/></div> } @else {
   <div class="grid g3">@for (s of items(); track s._id) { <div class="card svc"><div class="thumb">@if (s.image) { <img [src]="url(s.image)" alt=""> } @else { <lucide-icon name="image" [size]="28"/> }</div>
     <div class="row between"><h3>{{s.name}}</h3><app-badge [v]="s.active?'active':'inactive'"/></div><p class="sm muted">{{s.description}}</p>
+    <p class="sm"><lucide-icon name="message-circle" [size]="14"/> {{s.whatsapp ? '+' + s.whatsapp : 'General number'}}</p>
     <div class="row wrap mt"><button type="button" class="btn btn-ghost btn-sm" (click)="edit(s)">Edit</button><button type="button" class="btn btn-ghost btn-sm" (click)="toggle(s)">{{s.active?'Disable':'Enable'}}</button><button type="button" class="btn btn-danger btn-sm" (click)="remove(s)">Delete</button></div></div> }</div> }
   <app-modal [open]="form()" [drawer]="true" [title]="cur ? 'Edit service' : 'Add service'" (close)="form.set(false)">
     <div class="field"><label>Name</label><input [(ngModel)]="m.name"></div>
     <div class="field"><label>Short description</label><textarea [(ngModel)]="m.description" style="min-height:64px"></textarea></div>
+    <div class="field"><label>WhatsApp number for this service</label><input [(ngModel)]="m.whatsapp" inputmode="tel" placeholder="e.g. 9876543210 or 919876543210"><span class="hint">Users tap the WhatsApp button on this service to chat on this number. 10 digits = India (+91 is added). Leave empty to use the general contact number from Settings.</span></div>
     <div class="field"><label>Included items (one per line)</label><textarea [(ngModel)]="m.items" style="min-height:90px"></textarea></div>
     <div class="field"><label>Image</label><input type="file" accept="image/png,image/jpeg,image/webp" (change)="pick($event)">@if (cur?.image && !file) { <span class="hint">Current image kept unless you choose a new one.</span> }</div>
     <label class="row sm" style="margin-bottom:10px"><input type="checkbox" [(ngModel)]="m.active"> Active (visible to users)</label>
@@ -204,14 +207,14 @@ export class AdminUsersPage implements OnInit {
 export class AdminServicesPage implements OnInit {
   api = inject(Api); toast = inject(ToastService); confirm = inject(Confirm); url = fileUrl;
   items = signal<any[]>([]); loading = signal(true); form = signal(false); busy = signal(false); cur: any = null; file: File | null = null;
-  m: any = { name: '', description: '', items: '', active: true, allowCustom: false };
+  m: any = { name: '', description: '', items: '', whatsapp: '', active: true, allowCustom: false };
   ngOnInit() { this.load(); }
   load() { this.api.get<any[]>('/admin/services').subscribe({ next: (r) => { this.items.set(r); this.loading.set(false); }, error: (e) => { this.loading.set(false); this.toast.err(e); } }); }
-  edit(s: any) { this.cur = s; this.file = null; this.m = s ? { name: s.name, description: s.description || '', items: (s.items || []).join('\n'), active: !!s.active, allowCustom: !!s.allowCustom } : { name: '', description: '', items: '', active: true, allowCustom: false }; this.form.set(true); }
+  edit(s: any) { this.cur = s; this.file = null; this.m = s ? { name: s.name, description: s.description || '', whatsapp: s.whatsapp || '', items: (s.items || []).join('\n'), active: !!s.active, allowCustom: !!s.allowCustom } : { name: '', description: '', items: '', whatsapp: '', active: true, allowCustom: false }; this.form.set(true); }
   pick(e: Event) { this.file = (e.target as HTMLInputElement).files?.[0] || null; }
   save() {
     if (!this.m.name || this.m.name.trim().length < 2) return this.toast.err('Enter a service name');
-    const fd = new FormData(); fd.append('name', this.m.name.trim()); fd.append('description', this.m.description || ''); fd.append('items', this.m.items || ''); fd.append('active', String(!!this.m.active)); fd.append('allowCustom', String(!!this.m.allowCustom)); if (this.file) fd.append('image', this.file);
+    const fd = new FormData(); fd.append('name', this.m.name.trim()); fd.append('description', this.m.description || ''); fd.append('whatsapp', String(this.m.whatsapp || '')); fd.append('items', this.m.items || ''); fd.append('active', String(!!this.m.active)); fd.append('allowCustom', String(!!this.m.allowCustom)); if (this.file) fd.append('image', this.file);
     this.busy.set(true);
     const req = this.cur ? this.api.put(`/admin/services/${this.cur._id}`, fd) : this.api.post('/admin/services', fd);
     req.subscribe({ next: () => { this.busy.set(false); this.form.set(false); this.toast.ok('Service saved'); this.load(); }, error: (e) => { this.busy.set(false); this.toast.err(e); } });

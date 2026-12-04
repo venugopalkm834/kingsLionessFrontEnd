@@ -11,16 +11,20 @@ import { COMMON, showErr } from '../../shared/common';
         <div class="grow"><div class="uname">{{me()?.name}}</div><div class="lbl">Available balance</div><div class="bal mono">{{inr(d().wallet.balance)}}</div>
           <div class="row wrap" style="gap:8px"><span class="wid">User ID <b>{{me()?.userId}}</b></span><button type="button" class="cp" (click)="copy(me()?.userId)"><lucide-icon name="copy" [size]="14"/> Copy</button></div></div>
         <div class="today"><small>Earning per day</small><b class="mono">{{inr(d().earning.perDay)}}</b>
-          <small>{{d().settings.dailyPercent | number:'1.2-4'}}% a day on your {{baseLabel()}} ({{inr(d().earning.baseAmount)}})</small>
-          @if (d().settings.inputMode === 'monthly') { <small>{{d().settings.monthlyPercent}}% monthly ÷ {{d().settings.daysBasis === 'fixed30' ? '30 days' : 'days in the month'}}</small> }
+          <small>{{d().settings.dailyPercent | number:'1.2-4'}}% a day on {{d().earning.baseKey === 'deposit' ? 'each deposit' : 'your ' + baseLabel()}} ({{inr(d().earning.baseAmount)}})</small>
+          @if (d().settings.inputMode === 'monthly') { <small>{{d().settings.monthlyPercent}}% monthly ÷ {{d().earning.baseKey === 'deposit' ? d().earning.planDays + ' days' : d().settings.daysBasis === 'fixed30' ? '30 days' : 'days in the month'}}</small> }
           @if (!d().settings.returnsEnabled) { <small class="warn">Not active yet. This is an estimate.</small> }
-          @else if (!d().earning.qualifies) { <small class="warn">Minimum {{inr(d().earning.minBalance)}} in your {{baseLabel()}} to qualify</small> }
-          <small>Per month about {{inr(d().earning.perMonth)}} · Earned so far {{inr(d().earning.totalEarned)}}</small>
+          @else if (!d().earning.qualifies) { <small class="warn">{{d().earning.baseKey === 'deposit' ? 'Earning starts after you make a principal deposit of at least ' + inr(d().earning.minBalance) : 'Minimum ' + inr(d().earning.minBalance) + ' in your ' + baseLabel() + ' to qualify'}}</small> }
+          <small>{{d().earning.baseKey === 'deposit' ? 'Per ' + d().earning.planDays + ' days about' : 'Per month about'}} {{inr(d().earning.perMonth)}} · Earned so far {{inr(d().earning.totalEarned)}}</small>
         </div>
       </div>
       <div class="refinc"><div class="sm lb">Referral commission</div>
         @if (d().referralIncome.display === 'daily') { <div class="rv"><b class="mono">{{inr(d().referralIncome.today)}}</b><span>today</span></div><div class="sm muted">Overall: <b class="mono">{{inr(d().referralIncome.total)}}</b></div> }
         @else { <div class="rv"><b class="mono">{{inr(d().referralIncome.total)}}</b><span>overall</span></div><div class="sm muted">Today: <b class="mono">{{inr(d().referralIncome.today)}}</b></div> }</div>
+      @if (d().earning.baseKey === 'deposit' && d().earning.plans.length) { <div class="card plans"><h3 class="mb">Your earning plans</h3><p class="muted sm mb">Every principal deposit earns every day for {{d().earning.planDays}} days, counted from the day it was approved.</p>
+        @for (p of d().earning.plans; track p._id) { <div class="plan"><div class="row between"><b class="mono">{{inr(p.principal)}}</b><span class="sm muted">{{p.status === 'done' ? 'Completed' : 'Day ' + p.paidDays + ' of ' + p.days}}</span></div>
+          <div class="bar" role="progressbar" [attr.aria-valuenow]="p.paidDays" aria-valuemin="0" [attr.aria-valuemax]="p.days"><i [style.width.%]="p.paidDays / p.days * 100"></i></div>
+          <div class="row between sm muted"><span>Started {{p.startDate | date:'d MMM y'}} · ends {{p.endDate | date:'d MMM y'}}</span><span>{{p.status === 'done' ? '' : inr(p.perDay) + ' a day · '}}Earned {{inr(p.totalPaid)}}</span></div></div> }</div> }
       <div class="split">
         <div><small>Principal</small><b class="mono">{{inr(d().wallet.principal)}}</b></div>
         <div><small>Earned income</small><b class="mono">{{inr(d().wallet.earned)}}</b></div>
@@ -152,7 +156,7 @@ import { COMMON, showErr } from '../../shared/common';
         <div class="row mt"><button type="button" class="btn btn-ghost grow" (click)="rcpt.set(null)">Edit</button><button type="button" class="btn btn-gold grow" [disabled]="busy()" (click)="transfer()">{{busy() ? 'Sending…' : 'Send now'}}</button></div> } }
   </app-modal>`,
   styles: [`
-  .warn{color:var(--gold-2)!important;font-weight:600}.refinc{display:grid;gap:4px;border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:12px 16px;margin-bottom:14px;color:#EDE9DD}.refinc .lb,.refinc .muted{color:#9A9482}.refinc .rv{display:flex;gap:8px;align-items:baseline}.refinc .rv b{font:800 1.5rem var(--display);color:var(--gold-2)}.refinc .rv span{color:#9A9482;font-size:.85rem}
+  .warn{color:var(--gold-2)!important;font-weight:600}.plans{margin-top:14px}.plan{padding:12px 0;border-top:1px solid var(--border);display:grid;gap:6px}.plan .bar{height:8px;border-radius:99px;background:var(--gold-50);overflow:hidden}.plan .bar i{display:block;height:100%;background:var(--gold);border-radius:99px}.refinc{display:grid;gap:4px;border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:12px 16px;margin-bottom:14px;color:#EDE9DD}.refinc .lb,.refinc .muted{color:#9A9482}.refinc .rv{display:flex;gap:8px;align-items:baseline}.refinc .rv b{font:800 1.5rem var(--display);color:var(--gold-2)}.refinc .rv span{color:#9A9482;font-size:.85rem}
   .uname{font:700 1.05rem var(--display);color:var(--gold-2);margin-bottom:6px;overflow-wrap:anywhere}
   .step{display:flex;gap:10px;align-items:center;margin-bottom:10px}.step .n{width:24px;height:24px;border-radius:50%;background:var(--ink);color:var(--gold-2);display:grid;place-items:center;font:800 .8rem var(--font);flex:none}
   .pay{background:var(--bg);border:1px solid var(--border);border-radius:14px;padding:12px 14px;display:grid;gap:8px}.pr{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:.9rem}.pr span{color:var(--muted)}.pr b{overflow-wrap:anywhere}
@@ -194,7 +198,7 @@ export class WalletPage implements OnInit {
 
   bankMethods() { const m = (this.info()?.wallet?.methods || []).filter((x: string) => !/upi/i.test(x)); return m.length ? m : ['Bank Transfer']; }
   pickAcc(a: any) { if (!a) { this.payAcc.set(null); return; } this.payAcc.set(a); this.df.patchValue({ method: a.type === 'upi' ? 'UPI' : this.bankMethods()[0] }); }
-  baseLabel() { const k = this.d()?.earning?.baseKey; return k === 'earned' ? 'earning wallet' : k === 'balance' ? 'total amount' : 'principal'; }
+  baseLabel() { const k = this.d()?.earning?.baseKey; return k === 'earned' ? 'earning wallet' : k === 'balance' ? 'total amount' : k === 'deposit' ? 'principal deposits' : 'principal'; }
   amountP() { return toPaise(this.wf.value.amount); }
   fees() {
     const s = this.d()?.settings; const a = this.amountP(); if (!s) return { tds: 0, service: 0, fee: 0, net: a };

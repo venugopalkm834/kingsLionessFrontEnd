@@ -38,11 +38,36 @@ export class Auth {
   logout(admin = this.isAdmin()) { write('kl_token', null); write('kl_user', null); this.me.set(null); this.router.navigate([admin ? '/admin/login' : '/login']); }
 }
 
+/** Vendors sign in on their own (mobile + password) and keep their own token, separate from customers and admins. */
+export interface VendorMe { id: string; vendorId: string; companyName: string; name: string; mobile: string; address: string; city: string; pincode: string; description: string; images: string[];
+  location: { lat: number; lng: number } | null; menu: { name: string; price: string; note: string }[]; status: 'pending' | 'active' | 'blocked'; }
+@Injectable({ providedIn: 'root' })
+export class VendorAuth {
+  private api = inject(Api); private router = inject(Router);
+  me = signal<VendorMe | null>((() => { try { return JSON.parse(read('kl_vendor') || 'null'); } catch { return null; } })());
+  get token() { return read('kl_vendor_token'); }
+  private save = (r: { token: string; vendor: VendorMe }) => { write('kl_vendor_token', r.token); write('kl_vendor', JSON.stringify(r.vendor)); this.me.set(r.vendor); };
+  private keep = (v: VendorMe) => { write('kl_vendor', JSON.stringify(v)); this.me.set(v); };
+  login(mobile: string, password: string) { return this.api.post<{ token: string; vendor: VendorMe }>('/vendor/login', { mobile, password }).pipe(tap(this.save)); }
+  register(b: any) { return this.api.post<{ token: string; vendor: VendorMe }>('/vendor/register', b).pipe(tap(this.save)); }
+  refresh() { return this.api.get<VendorMe>('/vendor/me').pipe(tap(this.keep)); }
+  update(b: any) { return this.api.put<VendorMe>('/vendor/me', b).pipe(tap(this.keep)); }
+  addImages(fd: FormData) { return this.api.post<VendorMe>('/vendor/me/images', fd).pipe(tap(this.keep)); }
+  removeImage(path: string) { return this.api.post<VendorMe>('/vendor/me/images/remove', { path }).pipe(tap(this.keep)); }
+  logout() { write('kl_vendor_token', null); write('kl_vendor', null); this.me.set(null); this.router.navigate(['/vendor-portal']); }
+}
+
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
-  const auth = inject(Auth); const t = auth.token;
+  const auth = inject(Auth); const vauth = inject(VendorAuth);
+  const vendorApi = req.url.startsWith(environment.api + '/vendor/'); // only the vendor portal API uses the vendor token
+  const t = vendorApi ? vauth.token : auth.token;
   const r = t && req.url.startsWith(environment.api) ? req.clone({ setHeaders: { Authorization: `Bearer ${t}` } }) : req;
-  return next(r).pipe(catchError((e) => { if (e.status === 401 && t && !req.url.includes('/auth/')) auth.logout(); return throwError(() => e); }));
+  return next(r).pipe(catchError((e) => {
+    if (e.status === 401 && t) { if (vendorApi) { if (!/\/vendor\/(login|register)/.test(req.url)) vauth.logout(); } else if (!req.url.includes('/auth/')) auth.logout(); }
+    return throwError(() => e);
+  }));
 };
+export const vendorGuard: CanActivateFn = () => (inject(VendorAuth).me() ? true : inject(Router).parseUrl('/vendor-portal'));
 export const userGuard: CanActivateFn = (_route, state) => { const a = inject(Auth); const r = inject(Router); return a.me()?.role === 'user' ? true : r.createUrlTree(['/login'], { queryParams: { returnUrl: state.url } }); };
 export const adminGuard: CanActivateFn = () => { const a = inject(Auth); const r = inject(Router); return a.me()?.role === 'admin' ? true : r.parseUrl('/admin/login'); };
 

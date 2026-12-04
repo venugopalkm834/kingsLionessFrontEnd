@@ -21,7 +21,8 @@ const toP = (r: any) => Math.round(Number(r || 0) * 100);
         @if (s.returns.inputMode==='daily') { <div class="field"><label>Daily percentage (%)</label><input type="number" step="0.0001" min="0" [(ngModel)]="s.returns.dailyPercent"></div> }
         @else { <div class="field"><label>Monthly percentage (%)</label><input type="number" step="0.01" min="0" [(ngModel)]="s.returns.monthlyPercent"></div>
           <div class="field"><label>Days basis</label><select [(ngModel)]="s.returns.daysBasis"><option value="calendar">Actual days in the month</option><option value="fixed30">Fixed 30 days</option></select></div> }
-        <div class="field"><label>Calculated on</label><select [(ngModel)]="s.returns.base"><option value="earned">Earning wallet (earned income)</option><option value="principal">Principal only</option><option value="balance">Total amount (principal + earning)</option></select></div></div>
+        <div class="field"><label>Calculated on</label><select [(ngModel)]="s.returns.base"><option value="deposit">Each principal deposit, for a set number of days from its deposit date (recommended)</option><option value="earned">Earning wallet (earned income)</option><option value="principal">Principal only</option><option value="balance">Total amount (principal + earning)</option></select></div></div>
+      @if (s.returns.base === 'deposit') { <div class="grid g2"><div class="field"><label>Earning days per deposit</label><input type="number" min="1" max="3650" [(ngModel)]="s.returns.planDays"><span class="hint">Each approved principal deposit earns once a day for this many days, counted from the day it was approved (not the calendar month). Day 1 is credited the next morning. Deposits into the earning wallet do not earn. Only deposits approved after this is switched on get a plan.</span></div></div> }
       <div class="grid g2"><div class="field"><label>Minimum balance to qualify (₹)</label><input type="number" min="0" [(ngModel)]="minBalance"></div>
         <div class="field"><label>Start date (optional)</label><input type="date" [(ngModel)]="s.returns.startDate"></div></div>
       <div class="preview"><lucide-icon name="percent" [size]="16"/> <span>Daily rate <b>{{daily()}}%</b> → on ₹10,000 a user earns <b>₹{{(10000 * Number(daily()) / 100).toFixed(2)}}</b> per day</span></div>
@@ -93,7 +94,7 @@ export class AdminSettingsPage implements OnInit {
   }
   daily() {
     const r = this.s.returns; if (r.inputMode !== 'monthly') return Number(r.dailyPercent || 0).toFixed(4);
-    const m = Number(r.monthlyPercent || 0); const now = new Date(); const days = r.daysBasis === 'fixed30' ? 30 : new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    const m = Number(r.monthlyPercent || 0); const now = new Date(); const days = r.base === 'deposit' ? Math.max(1, Number(r.planDays) || 30) : r.daysBasis === 'fixed30' ? 30 : new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
     return (m / days).toFixed(4);
   }
   fee(f: any) { return f.enabled ? ((1000 * Number(f.percent || 0)) / 100).toFixed(2) : '0.00'; }
@@ -107,7 +108,7 @@ export class AdminSettingsPage implements OnInit {
     if (isNaN(mp) || mp < 0 || isNaN(dp) || dp < 0) return this.toast.err('Enter a valid percentage');
     if (!/^\d{8,15}$/.test(String(s.contact.whatsapp || '').replace(/\D/g, ''))) return this.toast.err('Enter the WhatsApp number with country code, digits only');
     const body = { principalReturn: { ...s.principalReturn, percent: Number(s.principalReturn.percent), minPrincipal: toP(this.minPrincipal) },
-      returns: { ...s.returns, monthlyPercent: mp, dailyPercent: dp, minBalance: toP(this.minBalance), startDate: s.returns.startDate || null, frequency: 'daily' },
+      returns: { ...s.returns, planDays: Math.max(1, Math.floor(Number(s.returns.planDays) || 30)), monthlyPercent: mp, dailyPercent: dp, minBalance: toP(this.minBalance), startDate: s.returns.startDate || null, frequency: 'daily' },
       referral: { ...s.referral, percent: Number(s.referral.percent), deposit: { ...s.referral.deposit, mode: s.referral.deposit.mode || 'percent', percent: Number(s.referral.deposit.percent), fixedAmount: toP(this.refFixed), minAmount: toP(this.refMinDeposit) }, earning: { ...s.referral.earning, percent: Number(s.referral.earning.percent) } },
       wallet: { ...s.wallet, minWithdrawal: toP(this.minW), minDeposit: toP(this.minD), methods: this.methods.split(',').map((x) => x.trim()).filter(Boolean),
         tds: { ...s.wallet.tds, percent: Number(s.wallet.tds.percent) }, service: { ...s.wallet.service, percent: Number(s.wallet.service.percent) },

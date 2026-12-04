@@ -2,6 +2,7 @@ import { Component, inject, signal, OnInit, OnDestroy } from '@angular/core';
 import { FormBuilder, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Api, Auth, Site, ToastService, fileUrl } from '../../core/core';
+import { WaIconComponent } from '../../shared/wa-icon';
 import { COMMON, showErr } from '../../shared/common';
 
 const TAGS: Record<string, string> = { 'home-appliances': 'Repair · Install', logistics: 'Move · Deliver', 'manpower-supply': 'Hire · Staff', 'civil-works': 'Build · Renovate', trading: 'Source · Supply', others: 'Anything else' };
@@ -15,7 +16,7 @@ const DEFAULT_SERVICES = [
   { _id: 'd6', slug: 'others', name: 'Others', description: 'Tell us what you need and we will find the right professional.', items: [], allowCustom: true },
 ].map((d) => ({ ...d, image: `assets/services/${d.slug}.svg`, fallback: true }));
 
-@Component({ standalone: true, imports: COMMON, template: `
+@Component({ standalone: true, imports: [...COMMON, WaIconComponent], template: `
   @if (banners().length) {
     <section class="banners" aria-label="Offers and announcements"><div class="container"><div class="bwrap">
       @for (b of banners(); track b._id; let i = $index) {
@@ -38,7 +39,8 @@ const DEFAULT_SERVICES = [
       <div class="facts"><div><b>6</b><span>service lines</span></div><div><b>24 h</b><span>booking response</span></div><div><b>1</b><span>wallet for everything</span></div></div>
     </div>
     <div class="collage" aria-hidden="true">
-      <img class="c1" src="assets/services/civil-works.jpg" alt=""><img class="c2" src="assets/services/home-appliances.jpg" alt=""><img class="c3" src="assets/services/logistics.jpg" alt="">
+      <img class="c1" src="assets/services/civil-works.svg" alt=""><img class="c2" src="assets/services/home-appliances.svg" alt=""><img class="c3" src="assets/services/logistics.svg" alt="">
+      <span class="stamp"><img src="assets/brand/logo-mark.png" alt=""></span>
     </div></div></section>
 
   <section id="services" class="sec container">
@@ -49,7 +51,7 @@ const DEFAULT_SERVICES = [
         <div class="media"><img [src]="img(s)" [alt]="s.name" loading="lazy"><span class="tag">{{tags[s.slug] || 'Service'}}</span><span class="num">{{i < 9 ? '0' + (i + 1) : i + 1}}</span></div>
         <div class="in"><h3>{{s.name}}</h3><p>{{s.description}}</p>
           @if (s.items?.length) { <ul class="chips">@for (it of s.items.slice(0,4); track it) { <li>{{it}}</li> }@if (s.items.length > 4) { <li class="more">+{{s.items.length - 4}} more</li> }</ul> }
-          <div class="acts"><button type="button" class="btn btn-line btn-sm" (click)="detail.set(s)">Explore details</button><button type="button" class="btn btn-gold btn-sm" (click)="book(s)">Book now <lucide-icon name="chevron-right" [size]="15"/></button></div></div></article> }</div> }
+          <div class="acts"><button type="button" class="btn btn-line btn-sm" (click)="detail.set(s)">Explore details</button><button type="button" class="btn btn-gold btn-sm" (click)="book(s)">Book now <lucide-icon name="chevron-right" [size]="15"/></button><a class="btn btn-wa btn-sm" [href]="wa(s)" target="_blank" rel="noopener" [attr.aria-label]="'Chat about ' + s.name + ' on WhatsApp'" title="Chat on WhatsApp"><app-wa [size]="18"/></a></div></div></article> }</div> }
   </section>
 
   <section class="band"><div class="container"><div class="grid g3 steps">
@@ -67,7 +69,8 @@ const DEFAULT_SERVICES = [
   <app-modal [open]="!!detail()" [title]="detail()?.name || ''" (close)="detail.set(null)">
     @if (detail(); as d) { <img [src]="img(d)" [alt]="d.name" class="dimg"><p class="muted mb">{{d.description}}</p>
       @if (d.items?.length) { <div class="row wrap mb" style="gap:6px">@for (i of d.items; track i) { <span class="badge">{{i}}</span> }</div> }
-      <button type="button" class="btn btn-gold btn-block" (click)="detail.set(null); book(d)">Book {{d.name}}</button> }</app-modal>
+      <button type="button" class="btn btn-gold btn-block" (click)="detail.set(null); book(d)">Book {{d.name}}</button>
+      <a class="btn btn-wa btn-block" style="margin-top:8px" [href]="wa(d)" target="_blank" rel="noopener"><app-wa [size]="18"/> Chat about {{d.name}} on WhatsApp</a> }</app-modal>
 
   <app-modal [open]="!!sel()" [title]="done() ? 'Booking confirmed' : 'Book ' + (sel()?.name || '')" (close)="closeBook()">
     @if (done(); as b) {
@@ -90,7 +93,7 @@ const DEFAULT_SERVICES = [
         <button class="btn btn-primary btn-block" [disabled]="busy()">{{busy() ? 'Submitting…' : 'Submit booking'}}</button>
       </form> }
   </app-modal>`,
-  styles: [`
+  styles: [`.btn-wa{background:#25D366;color:#fff;border:0;display:inline-flex;align-items:center;justify-content:center;gap:6px}.btn-wa:hover{background:#1EBE5B}
   .banners{background:var(--ink);padding:14px 0;border-bottom:3px solid var(--gold)}.bwrap{position:relative;border-radius:20px;overflow:hidden;aspect-ratio:16/6;background:#111}
   .slide{position:absolute;inset:0;opacity:0;transition:opacity .6s var(--ease);pointer-events:none}.slide.on{opacity:1;pointer-events:auto}.slide a,.slide img{display:block;width:100%;height:100%}.slide img{object-fit:cover}
   .cap{position:absolute;left:0;right:0;bottom:0;padding:34px 22px 16px;background:linear-gradient(transparent,rgba(0,0,0,.72));color:#fff;display:grid;gap:2px}.cap b{font:800 clamp(1.05rem,2.6vw,1.8rem) var(--display)}.cap span{font-size:clamp(.82rem,1.6vw,1rem);color:#EDE9DD}
@@ -141,6 +144,8 @@ export class HomePage implements OnInit, OnDestroy {
     this.api.get<any[]>('/banners').subscribe({ next: (b) => { this.banners.set(b); this.restart(); }, error: () => {} });
     this.api.get<any[]>('/services').subscribe({ next: (s) => { if (s.length) this.services.set(s); this.loading.set(false); }, error: () => this.loading.set(false) });
   }
+  /** WhatsApp link for ONE service: its own number if the admin set one, otherwise the general contact number. */
+  wa(s: any) { const n = String(s?.whatsapp || '').replace(/\D/g, ''); if (!n) return this.site.waLink(); return `https://wa.me/${n}?text=${encodeURIComponent('Hello, I would like to know more about ' + s.name)}`; }
   img(s: any) { return fileUrl(s.image) || `assets/services/${s.slug}.svg`; }
   e = (n: string) => showErr(this.bf.get(n));
   book(s: any) {

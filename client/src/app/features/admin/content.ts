@@ -165,3 +165,38 @@ export class AdminSoundPage implements OnInit {
     this.api.post<any>('/admin/sound/upload', fd).subscribe({ next: (r) => { this.busy.set(false); this.file = null; this.applied(r); this.toast.ok('Your sound is now the notification sound'); this.snd.play('custom', r.v); }, error: (e) => { this.busy.set(false); this.toast.err(e); } }); }
   remove() { this.api.del<any>('/admin/sound/custom').subscribe({ next: (r) => { this.applied(r); this.toast.ok('Custom sound removed'); }, error: (e) => this.toast.err(e) }); }
 }
+
+/* ============ ADMIN: vendors. New registrations wait here until approved. ============ */
+@Component({ standalone: true, imports: COMMON, template: `
+  <div class="page-head"><div><h2>Vendors</h2><p class="muted">Approve new vendor registrations. Only approved vendors appear to users.</p></div></div>
+  <div class="card" style="padding:14px 16px;margin-bottom:14px"><div class="grid g2">
+    <div class="field"><label for="av-q">Search</label><input id="av-q" type="search" placeholder="Company, name, mobile, address, pincode" [(ngModel)]="q" (ngModelChange)="load()"></div>
+    <div class="field"><label for="av-s">Status</label><select id="av-s" [(ngModel)]="status" (ngModelChange)="load()"><option value="">All</option><option value="pending">Waiting for approval</option><option value="active">Approved</option><option value="blocked">Blocked</option></select></div></div></div>
+  @if (loading()) { <app-skeleton [n]="3" [h]="110"/> }
+  @else if (!items().length) { <div class="card"><app-empty title="No vendors" text="Vendors who register from the Vendors page will appear here."/></div> }
+  @else { <div class="grid g2">@for (v of items(); track v._id) {
+    <article class="card" style="padding:16px 18px;display:grid;gap:6px">
+      <div class="row between wrap"><h3 style="margin:0">{{v.companyName}}</h3><app-badge [v]="v.status === 'active' ? 'approved' : v.status === 'blocked' ? 'suspended' : 'pending'"/></div>
+      <p class="sm muted" style="margin:0">{{v.name}} · <span class="mono">{{v.mobile}}</span> · {{v.vendorId}}</p>
+      <p class="sm" style="margin:0">{{v.address}}{{v.city ? ', ' + v.city : ''}}{{v.pincode ? ' - ' + v.pincode : ''}}</p>
+      <p class="sm muted" style="margin:0">{{v.location ? 'Map location set' : 'No map location yet'}} · {{v.menu?.length || 0}} menu item(s)</p>
+      <div class="row wrap" style="gap:8px;margin-top:6px">
+        @if (v.status !== 'active') { <button type="button" class="btn btn-primary btn-sm" (click)="set(v, 'active')">{{v.status === 'blocked' ? 'Unblock' : 'Approve'}}</button> }
+        @if (v.status !== 'blocked') { <button type="button" class="btn btn-ghost btn-sm" (click)="set(v, 'blocked')">Block</button> }
+        <button type="button" class="btn btn-danger btn-sm" (click)="del(v)">Delete</button></div>
+    </article> }</div> }`})
+export class AdminVendorsPage implements OnInit {
+  api = inject(Api); toast = inject(ToastService); confirm = inject(Confirm);
+  items = signal<any[]>([]); loading = signal(true); q = ''; status = ''; private t: any;
+  ngOnInit() { this.fetch(); }
+  load() { clearTimeout(this.t); this.t = setTimeout(() => this.fetch(), 300); }
+  fetch() { const p: any = { limit: 100 }; if (this.q.trim()) p.search = this.q.trim(); if (this.status) p.status = this.status; this.api.get<any>('/admin/vendors', p).subscribe({ next: (r) => { this.items.set(r.items || []); this.loading.set(false); }, error: (e) => { this.loading.set(false); this.toast.err(e); } }); }
+  async set(v: any, status: string) {
+    if (status === 'blocked' && !(await this.confirm.ask('Block this vendor?', 'They will not be able to sign in and will be hidden from users.', true))) return;
+    this.api.patch<any>('/admin/vendors/' + v._id, { status }).subscribe({ next: () => { this.toast.ok('Vendor updated'); this.fetch(); }, error: (e) => this.toast.err(e) });
+  }
+  async del(v: any) {
+    if (!(await this.confirm.ask('Delete this vendor?', 'The vendor and their menu card are removed permanently.', true))) return;
+    this.api.del<any>('/admin/vendors/' + v._id).subscribe({ next: () => { this.toast.ok('Vendor deleted'); this.fetch(); }, error: (e) => this.toast.err(e) });
+  }
+}
