@@ -47,7 +47,7 @@ const blankPay = () => ({ _id: '', type: 'bank', label: '', holderName: '', bank
   </app-modal>`,
   styles: [`.pay{display:grid;gap:8px;align-content:start}.pay.off{opacity:.65}.ic{width:42px;height:42px;border-radius:12px;background:var(--ink);color:var(--gold-2);display:grid;place-items:center}.qr{width:min(190px,100%);border-radius:12px;border:1px solid var(--border);background:#fff;margin-top:8px}`] })
 export class AdminPaymentAccountsPage implements OnInit {
-  api = inject(Api); toast = inject(ToastService); confirm = inject(Confirm); file = fileUrl;
+  api = inject(Api); toast = inject(ToastService); confirm = inject(Confirm); file = fileUrl; broken: Record<string, boolean> = {};
   items = signal<any[]>([]); loading = signal(true); busy = signal(false); preview = signal(''); m: any = null; qr: File | null = null;
   ngOnInit() { this.load(); }
   load() { this.api.get<any[]>('/admin/payment-accounts').subscribe({ next: (r) => { this.items.set(r); this.loading.set(false); }, error: (e) => { this.loading.set(false); this.toast.err(e); } }); }
@@ -86,7 +86,7 @@ export class AdminPaymentAccountsPage implements OnInit {
   @if (loading()) { <app-skeleton [n]="2" [h]="150"/> }
   @else if (!items().length) { <div class="card"><app-empty title="No banners yet" text="Upload an image to show it on the landing page."/></div> }
   @else { <div class="grid g2">@for (b of items(); track b._id) {
-    <div class="card bn" [class.off]="!b.active"><img [src]="file(b.image)" alt="" class="bimg">
+    <div class="card bn" [class.off]="!b.active"><img [src]="file(b.image)" alt="" class="bimg" (error)="broken[b._id] = true">@if (broken[b._id]) { <p class="sm" style="color:var(--danger);margin:0">The picture file is missing on the server. Press Edit and choose the image again.</p> }
       <div class="row between"><div><b>{{b.title || 'Untitled banner'}}</b><div class="sm muted">{{b.subtitle}}</div>@if (b.link) { <div class="sm muted">{{b.link}}</div> }</div><app-badge [v]="b.active ? 'active' : 'suspended'"/></div>
       <div class="row wrap mt"><span class="sm muted">Order {{b.order}}</span><div class="grow"></div><button type="button" class="btn btn-ghost btn-sm" (click)="openForm(b)"><lucide-icon name="pencil" [size]="14"/> Edit</button>
         <button type="button" class="btn btn-ghost btn-sm" (click)="toggle(b)">{{b.active ? 'Hide' : 'Show'}}</button><button type="button" class="btn btn-danger btn-sm" (click)="remove(b)"><lucide-icon name="trash-2" [size]="14"/> Delete</button></div>

@@ -21,7 +21,7 @@ const DEFAULT_SERVICES = [
     <section class="banners" aria-label="Offers and announcements"><div class="container"><div class="bwrap">
       @for (b of banners(); track b._id; let i = $index) {
         <div class="slide" [class.on]="i === bi()" [attr.aria-hidden]="i !== bi()">
-          @if (b.link) { <a [href]="b.link" target="_blank" rel="noopener"><img [src]="file(b.image)" [alt]="b.title || 'Banner'" [attr.loading]="i ? 'lazy' : 'eager'"></a> } @else { <img [src]="file(b.image)" [alt]="b.title || 'Banner'" [attr.loading]="i ? 'lazy' : 'eager'"> }
+          @if (b.link) { <a [href]="b.link" target="_blank" rel="noopener"><img [src]="file(b.image)" [alt]="b.title || 'Banner'" [attr.loading]="i ? 'lazy' : 'eager'" (error)="dropBanner(b)"></a> } @else { <img [src]="file(b.image)" [alt]="b.title || 'Banner'" [attr.loading]="i ? 'lazy' : 'eager'" (error)="dropBanner(b)"> }
           @if (b.title || b.subtitle) { <div class="cap"><b>{{b.title}}</b><span>{{b.subtitle}}</span></div> }
         </div> }
       @if (banners().length > 1) {
@@ -136,6 +136,8 @@ export class HomePage implements OnInit, OnDestroy {
   bf = this.fb.nonNullable.group({ mobile: ['', [Validators.required, Validators.pattern(/^[6-9]\d{9}$/)]], serviceName: ['', [Validators.required, Validators.minLength(2)]], description: [''], quantity: [1, [Validators.required, Validators.min(1)]],
     address: ['', [Validators.required, Validators.minLength(5)]], preferredDate: ['', Validators.required], additional: [''] });
   banners = signal<any[]>([]); bi = signal(0); file = fileUrl; private bt: any;
+  // a banner whose picture is missing on the server is hidden, instead of showing a broken image
+  dropBanner(b: any) { this.banners.update((a) => a.filter((x) => x._id !== b._id)); this.bi.set(0); }
   step(d: number) { const n = this.banners().length; if (n) this.bi.set((this.bi() + d + n) % n); this.restart(); }
   goto(i: number) { this.bi.set(i); this.restart(); }
   private restart() { clearInterval(this.bt); if (this.banners().length > 1) this.bt = setInterval(() => this.bi.set((this.bi() + 1) % this.banners().length), 5000); }
