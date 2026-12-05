@@ -19,6 +19,7 @@ export const routes: Routes = [
     { path: 'banners', loadComponent: () => c().then((m) => m.AdminBannersPage) },
     { path: 'sound', loadComponent: () => c().then((m) => m.AdminSoundPage) },
     { path: 'vendors', loadComponent: () => c().then((m) => m.AdminVendorsPage) },
+    { path: 'vendor-withdrawals', loadComponent: () => c().then((m) => m.AdminVendorWithdrawalsPage) },
     { path: ':kind', loadComponent: () => b().then((m) => m.AdminListPage) },
   ] },
   { path: '', loadComponent: () => import('./features/user/shell').then((m) => m.UserShell), children: [
@@ -27,6 +28,7 @@ export const routes: Routes = [
     { path: 'register', loadComponent: () => import('./features/user/auth').then((m) => m.AuthPage), data: { register: true } },
     { path: 'vendors', loadComponent: () => import('./features/user/vendors').then((m) => m.VendorsPage) },
     { path: 'vendor-portal', loadComponent: () => import('./features/vendor/vendor').then((m) => m.VendorPortalPage) },
+    { path: 'vendor-portal/wallet', canActivate: [vendorGuard], loadComponent: () => import('./features/vendor/wallet').then((m) => m.VendorWalletPage) },
     { path: 'vendor-portal/dashboard', canActivate: [vendorGuard], loadComponent: () => import('./features/vendor/vendor').then((m) => m.VendorDashboardPage) },
     { path: 'bookings', canActivate: [userGuard], loadComponent: () => import('./features/user/bookings').then((m) => m.BookingsPage) },
     { path: 'wallet', canActivate: [userGuard], loadComponent: () => import('./features/user/wallet').then((m) => m.WalletPage) },

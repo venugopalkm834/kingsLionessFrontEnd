@@ -1,5 +1,5 @@
 import { Component, inject, signal, OnInit } from '@angular/core';
-import { Api, ToastService, NotifySound, fileUrl } from '../../core/core';
+import { Api, ToastService, NotifySound, fileUrl, inr, toPaise } from '../../core/core';
 import { Confirm } from '../../shared/ui';
 import { COMMON } from '../../shared/common';
 
@@ -166,28 +166,47 @@ export class AdminSoundPage implements OnInit {
   remove() { this.api.del<any>('/admin/sound/custom').subscribe({ next: (r) => { this.applied(r); this.toast.ok('Custom sound removed'); }, error: (e) => this.toast.err(e) }); }
 }
 
-/* ============ ADMIN: vendors. New registrations wait here until approved. ============ */
+/* ============ ADMIN: vendors. New registrations wait here until approved; also the vendor wallet and commission. ============ */
 @Component({ standalone: true, imports: COMMON, template: `
-  <div class="page-head"><div><h2>Vendors</h2><p class="muted">Approve new vendor registrations. Only approved vendors appear to users.</p></div></div>
+  <div class="page-head"><div><h2>Vendors</h2><p class="muted">Approve new vendors, credit their wallet and set their commission.</p></div></div>
   <div class="card" style="padding:14px 16px;margin-bottom:14px"><div class="grid g2">
-    <div class="field"><label for="av-q">Search</label><input id="av-q" type="search" placeholder="Company, name, mobile, address, pincode" [(ngModel)]="q" (ngModelChange)="load()"></div>
+    <div class="field"><label for="av-q">Search</label><input id="av-q" type="search" placeholder="Vendor ID, company, name, mobile, address, pincode" [(ngModel)]="q" (ngModelChange)="load()"></div>
     <div class="field"><label for="av-s">Status</label><select id="av-s" [(ngModel)]="status" (ngModelChange)="load()"><option value="">All</option><option value="pending">Waiting for approval</option><option value="active">Approved</option><option value="blocked">Blocked</option></select></div></div></div>
   @if (loading()) { <app-skeleton [n]="3" [h]="110"/> }
   @else if (!items().length) { <div class="card"><app-empty title="No vendors" text="Vendors who register from the Vendors page will appear here."/></div> }
   @else { <div class="grid g2">@for (v of items(); track v._id) {
     <article class="card" style="padding:16px 18px;display:grid;gap:6px">
       <div class="row between wrap"><h3 style="margin:0">{{v.companyName}}</h3><app-badge [v]="v.status === 'active' ? 'approved' : v.status === 'blocked' ? 'suspended' : 'pending'"/></div>
-      <p class="sm muted" style="margin:0">{{v.name}} · <span class="mono">{{v.mobile}}</span> · {{v.vendorId}}</p>
+      <p class="sm muted" style="margin:0">{{v.name}} · <span class="mono">{{v.mobile}}</span> · <b class="mono">{{v.vendorId}}</b></p>
       <p class="sm" style="margin:0">{{v.address}}{{v.city ? ', ' + v.city : ''}}{{v.pincode ? ' - ' + v.pincode : ''}}</p>
-      <p class="sm muted" style="margin:0">{{v.location ? 'Map location set' : 'No map location yet'}} · {{v.menu?.length || 0}} menu item(s)</p>
+      <p class="sm muted" style="margin:0">{{v.location ? 'Map location set' : 'No map location yet'}} · {{v.menu?.length || 0}} menu item(s) · {{v.images?.length || 0}} photo(s)</p>
+      <p class="sm" style="margin:0">Wallet <b>{{inr(v.balance)}}</b> · Received {{inr(v.totalReceived)}} · Withdrawn {{inr(v.totalWithdrawn)}} · Commission <b>{{v.commissionPercent == null ? 'default' : v.commissionPercent + '%'}}</b></p>
       <div class="row wrap" style="gap:8px;margin-top:6px">
         @if (v.status !== 'active') { <button type="button" class="btn btn-primary btn-sm" (click)="set(v, 'active')">{{v.status === 'blocked' ? 'Unblock' : 'Approve'}}</button> }
         @if (v.status !== 'blocked') { <button type="button" class="btn btn-ghost btn-sm" (click)="set(v, 'blocked')">Block</button> }
+        <button type="button" class="btn btn-gold btn-sm" (click)="openWallet(v)">Wallet</button>
+        <button type="button" class="btn btn-ghost btn-sm" (click)="openComm(v)">Commission</button>
         <button type="button" class="btn btn-danger btn-sm" (click)="del(v)">Delete</button></div>
-    </article> }</div> }`})
+    </article> }</div> }
+
+  <app-modal [open]="!!wv()" [title]="'Wallet · ' + (wv()?.companyName || '')" (close)="wv.set(null)">
+    @if (wv(); as v) {
+      <p class="muted sm mb">Balance {{inr(v.balance)}}. Credit the money this vendor has earned. They can withdraw it after you approve their request.</p>
+      <div class="field"><label>Action</label><select [(ngModel)]="dir"><option value="credit">Credit (add money)</option><option value="debit">Deduct (take back)</option></select></div>
+      <div class="field"><label>Amount (₹)</label><input type="number" min="1" [(ngModel)]="amt"></div>
+      <div class="field"><label>Reason (shown in the vendor statement)</label><input [(ngModel)]="reason" maxlength="300" placeholder="e.g. Payout for booking BKG-1234"></div>
+      <button type="button" class="btn btn-primary btn-block" [disabled]="busy()" (click)="saveWallet(v)">{{busy() ? 'Saving…' : dir === 'credit' ? 'Credit wallet' : 'Deduct from wallet'}}</button> }
+  </app-modal>
+  <app-modal [open]="!!cv()" [title]="'Commission · ' + (cv()?.companyName || '')" (close)="cv.set(null)">
+    @if (cv(); as v) {
+      <p class="muted sm mb">The platform keeps this % of every withdrawal this vendor makes. Leave empty to use the default from Settings.</p>
+      <div class="field"><label>Commission (%)</label><input type="number" min="0" max="100" step="0.1" [(ngModel)]="comm" placeholder="Default"></div>
+      <button type="button" class="btn btn-primary btn-block" [disabled]="busy()" (click)="saveComm(v)">Save commission</button> }
+  </app-modal>`})
 export class AdminVendorsPage implements OnInit {
-  api = inject(Api); toast = inject(ToastService); confirm = inject(Confirm);
-  items = signal<any[]>([]); loading = signal(true); q = ''; status = ''; private t: any;
+  api = inject(Api); toast = inject(ToastService); confirm = inject(Confirm); inr = inr;
+  items = signal<any[]>([]); loading = signal(true); busy = signal(false); wv = signal<any>(null); cv = signal<any>(null);
+  q = ''; status = ''; dir = 'credit'; amt: number | null = null; reason = ''; comm: number | null = null; private t: any;
   ngOnInit() { this.fetch(); }
   load() { clearTimeout(this.t); this.t = setTimeout(() => this.fetch(), 300); }
   fetch() { const p: any = { limit: 100 }; if (this.q.trim()) p.search = this.q.trim(); if (this.status) p.status = this.status; this.api.get<any>('/admin/vendors', p).subscribe({ next: (r) => { this.items.set(r.items || []); this.loading.set(false); }, error: (e) => { this.loading.set(false); this.toast.err(e); } }); }
@@ -199,4 +218,56 @@ export class AdminVendorsPage implements OnInit {
     if (!(await this.confirm.ask('Delete this vendor?', 'The vendor and their menu card are removed permanently.', true))) return;
     this.api.del<any>('/admin/vendors/' + v._id).subscribe({ next: () => { this.toast.ok('Vendor deleted'); this.fetch(); }, error: (e) => this.toast.err(e) });
   }
+  openWallet(v: any) { this.dir = 'credit'; this.amt = null; this.reason = ''; this.wv.set(v); }
+  saveWallet(v: any) {
+    const a = toPaise(this.amt); if (!a || a < 1) return this.toast.err('Enter the amount'); if (this.reason.trim().length < 3) return this.toast.err('Write a short reason');
+    this.busy.set(true);
+    this.api.post<any>(`/admin/vendors/${v._id}/wallet`, { direction: this.dir, amount: a, reason: this.reason.trim() }).subscribe({ next: () => { this.busy.set(false); this.wv.set(null); this.toast.ok('Vendor wallet updated'); this.fetch(); }, error: (e) => { this.busy.set(false); this.toast.err(e); } });
+  }
+  openComm(v: any) { this.comm = v.commissionPercent ?? null; this.cv.set(v); }
+  saveComm(v: any) {
+    const c = this.comm === null || (this.comm as any) === '' ? null : Number(this.comm); if (c !== null && (isNaN(c) || c < 0 || c > 100)) return this.toast.err('Commission must be between 0 and 100');
+    this.busy.set(true);
+    this.api.patch<any>('/admin/vendors/' + v._id, { commissionPercent: c }).subscribe({ next: () => { this.busy.set(false); this.cv.set(null); this.toast.ok('Commission saved'); this.fetch(); }, error: (e) => { this.busy.set(false); this.toast.err(e); } });
+  }
+}
+
+/* ============ ADMIN: vendor withdrawal requests (approve after paying, or reject and the money returns to the vendor wallet) ============ */
+@Component({ standalone: true, imports: COMMON, template: `
+  <div class="page-head"><div><h2>Vendor withdrawals</h2><p class="muted">Pay the vendor the "Pay" amount to their bank account, then press Approve. Reject returns the money to their wallet.</p></div></div>
+  <div class="card" style="padding:14px 16px;margin-bottom:14px"><div class="field" style="max-width:260px"><label for="vw-s">Status</label><select id="vw-s" [(ngModel)]="status" (ngModelChange)="fetch()"><option value="">All</option><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select></div></div>
+  @if (loading()) { <app-skeleton [n]="3" [h]="110"/> }
+  @else if (!items().length) { <div class="card"><app-empty title="No withdrawal requests" text="Requests from vendors will appear here."/></div> }
+  @else { <div class="tbl-wrap card"><table class="stack-m"><thead><tr><th>Date</th><th>Vendor</th><th>Amount</th><th>Commission</th><th>Pay</th><th>Bank</th><th>Passbook</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+    @for (w of items(); track w._id) { <tr><td data-l="Date">{{w.createdAt | date:'d MMM y, h:mm a'}}</td><td data-l="Vendor">{{w.vendor?.companyName}}<div class="sm muted">{{w.vendor?.vendorId}} · {{w.vendor?.mobile}}</div></td>
+      <td data-l="Amount">{{inr(w.amount)}}</td><td data-l="Commission">{{inr(w.commission)}} ({{w.commissionPercent}}%)</td><td data-l="Pay"><b>{{inr(w.net)}}</b></td>
+      <td data-l="Bank">@if (w.bank) { {{w.bank.bankName}} <span class="mono">{{w.bank.masked}}</span><div class="sm muted">{{w.bank.holderName}} · {{w.bank.ifsc}}</div> }</td>
+      <td data-l="Passbook">@if (w.bank?.passbook) { <a [href]="file(w.bank.passbook)" target="_blank" rel="noopener">View</a> } @else { <span class="muted">Not added</span> }</td>
+      <td data-l="Status"><app-badge [v]="w.status"/>@if (w.remarks) { <div class="sm muted">{{w.remarks}}</div> }</td>
+      <td data-l="Actions"><div class="row wrap" style="gap:6px">@if (w.status === 'pending') { <button type="button" class="btn btn-ok btn-sm" (click)="decide(w, 'approved')">Approve</button><button type="button" class="btn btn-danger btn-sm" (click)="decide(w, 'rejected')">Reject</button> }
+        <button type="button" class="btn btn-ghost btn-sm" (click)="reveal(w)">Show account no.</button></div></td></tr> }</tbody></table></div> }
+  <app-modal [open]="!!acct()" title="Bank account" (close)="acct.set(null)">
+    @if (acct(); as a) { <div class="kv"><div><span class="muted">Vendor</span> {{a.owner}}</div><div><span class="muted">Holder</span> {{a.holderName}}</div><div><span class="muted">Bank</span> {{a.bankName}} ({{a.type}})</div><div><span class="muted">Account no.</span> <b class="mono">{{a.accountNumber}}</b></div><div><span class="muted">IFSC</span> <b class="mono">{{a.ifsc}}</b></div></div>
+      <p class="hint" style="margin-top:10px">Viewing the full number is recorded in the audit log.</p> }
+  </app-modal>
+  <app-modal [open]="!!rej()" title="Reject withdrawal" (close)="rej.set(null)">
+    <div class="field"><label>Reason (the vendor will see this)</label><input [(ngModel)]="why" maxlength="300"></div>
+    <button type="button" class="btn btn-danger btn-block" [disabled]="busy()" (click)="doReject()">Reject and return money</button>
+  </app-modal>`})
+export class AdminVendorWithdrawalsPage implements OnInit {
+  api = inject(Api); toast = inject(ToastService); confirm = inject(Confirm); inr = inr; file = fileUrl;
+  items = signal<any[]>([]); loading = signal(true); busy = signal(false); acct = signal<any>(null); rej = signal<any>(null); status = 'pending'; why = '';
+  ngOnInit() { this.fetch(); }
+  fetch() { const p: any = { limit: 100 }; if (this.status) p.status = this.status; this.api.get<any>('/admin/vendor-withdrawals', p).subscribe({ next: (r) => { this.items.set(r.items || []); this.loading.set(false); }, error: (e) => { this.loading.set(false); this.toast.err(e); } }); }
+  async decide(w: any, status: string) {
+    if (status === 'rejected') { this.why = ''; this.rej.set(w); return; }
+    if (!(await this.confirm.ask('Approve this withdrawal?', `Confirm you have paid ${inr(w.net)} to ${w.vendor?.companyName}.`, false))) return;
+    this.send(w, 'approved');
+  }
+  doReject() { const w = this.rej(); if (!this.why.trim()) return this.toast.err('Write the reason'); this.send(w, 'rejected', this.why.trim()); }
+  private send(w: any, status: string, remarks?: string) {
+    this.busy.set(true);
+    this.api.patch<any>('/admin/vendor-withdrawals/' + w._id, { status, remarks }).subscribe({ next: () => { this.busy.set(false); this.rej.set(null); this.toast.ok(status === 'approved' ? 'Approved' : 'Rejected, money returned'); this.fetch(); }, error: (e) => { this.busy.set(false); this.toast.err(e); } });
+  }
+  reveal(w: any) { this.api.get<any>(`/admin/vendor-withdrawals/${w._id}/reveal`).subscribe({ next: (r) => this.acct.set(r), error: (e) => this.toast.err(e) }); }
 }

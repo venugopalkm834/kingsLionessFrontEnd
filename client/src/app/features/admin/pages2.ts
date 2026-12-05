@@ -45,6 +45,7 @@ const toP = (r: any) => Math.round(Number(r || 0) * 100);
           <div class="field"><label>Fee 2 text</label><input [(ngModel)]="s.wallet.service.label" maxlength="40"></div><div class="field"><label>Fee 2 percent (%)</label><input type="number" step="0.01" min="0" max="50" [(ngModel)]="s.wallet.service.percent"></div></div></div>
       <div class="preview"><lucide-icon name="info" [size]="16"/> <span>On ₹1,000: {{s.wallet.tds.label}} ₹{{fee(s.wallet.tds)}} + {{s.wallet.service.label}} ₹{{fee(s.wallet.service)}} → user receives <b>₹{{net()}}</b></span></div>
       <div class="grid g2 mt"><div class="field"><label>Minimum withdrawal (₹)</label><input type="number" min="1" [(ngModel)]="minW"></div><div class="field"><label>Minimum deposit (₹)</label><input type="number" min="1" [(ngModel)]="minD"></div></div>
+      <div class="grid g2 mt"><div class="field"><label>Vendor commission on withdrawal (%)</label><input type="number" min="0" max="100" step="0.1" [(ngModel)]="s.vendor.commissionPercent"><span class="hint">Kept by the platform on every vendor withdrawal. You can set a different % for one vendor in Admin → Vendors.</span></div><div class="field"><label>Vendor minimum withdrawal (₹)</label><input type="number" min="1" [(ngModel)]="vMinW"></div></div>
       <div class="field"><label>Payment methods (comma separated)</label><input [(ngModel)]="methods"></div>
       <div class="field"><label>Deposit instructions shown to users</label><textarea [(ngModel)]="s.wallet.depositInstructions" style="min-height:64px"></textarea></div></section>
 
@@ -88,9 +89,9 @@ const toP = (r: any) => Math.round(Number(r || 0) * 100);
   styles: [`.stack{display:grid;gap:16px}.preview{display:flex;gap:10px;align-items:center;background:var(--gold-50);border:1px solid #DDD7C4;border-radius:12px;padding:10px 14px;font-size:.9rem}.fee{border:1px solid var(--border);border-radius:14px;padding:14px}.legal{border-style:dashed}`] })
 export class AdminSettingsPage implements OnInit {
   api = inject(Api); toast = inject(ToastService); s: any = null; busy = signal(false);
-  minBalance = 0; minW = 0; minD = 0; minPrincipal = 0; refMinDeposit = 0; refFixed = 0; methods = ''; legal = false; Number = Number;
+  minBalance = 0; vMinW = 0; minW = 0; minD = 0; minPrincipal = 0; refMinDeposit = 0; refFixed = 0; methods = ''; legal = false; Number = Number;
   ngOnInit() {
-    this.api.get<any>('/admin/settings').subscribe({ next: (r) => { this.s = r; this.minBalance = rupees(r.returns.minBalance); this.minW = rupees(r.wallet.minWithdrawal); this.minD = rupees(r.wallet.minDeposit); this.minPrincipal = rupees(r.principalReturn.minPrincipal); this.refMinDeposit = rupees(r.referral.deposit.minAmount); this.refFixed = rupees(r.referral.deposit.fixedAmount); this.methods = (r.wallet.methods || []).join(', '); }, error: (e) => this.toast.err(e) });
+    this.api.get<any>('/admin/settings').subscribe({ next: (r) => { this.s = r; this.minBalance = rupees(r.returns.minBalance); this.minW = rupees(r.wallet.minWithdrawal); this.vMinW = rupees(r.vendor?.minWithdrawal ?? 50000); r.vendor = r.vendor || { commissionPercent: 10 }; this.minD = rupees(r.wallet.minDeposit); this.minPrincipal = rupees(r.principalReturn.minPrincipal); this.refMinDeposit = rupees(r.referral.deposit.minAmount); this.refFixed = rupees(r.referral.deposit.fixedAmount); this.methods = (r.wallet.methods || []).join(', '); }, error: (e) => this.toast.err(e) });
   }
   daily() {
     const r = this.s.returns; if (r.inputMode !== 'monthly') return Number(r.dailyPercent || 0).toFixed(4);
@@ -113,6 +114,7 @@ export class AdminSettingsPage implements OnInit {
       wallet: { ...s.wallet, minWithdrawal: toP(this.minW), minDeposit: toP(this.minD), methods: this.methods.split(',').map((x) => x.trim()).filter(Boolean),
         tds: { ...s.wallet.tds, percent: Number(s.wallet.tds.percent) }, service: { ...s.wallet.service, percent: Number(s.wallet.service.percent) },
         principalLock: { ...s.wallet.principalLock, days: Number(s.wallet.principalLock.days || 0), date: s.wallet.principalLock.date || null } },
+      vendor: { commissionPercent: Math.min(100, Math.max(0, Number(s.vendor?.commissionPercent) || 0)), minWithdrawal: toP(this.vMinW) },
       contact: { ...s.contact, whatsapp: String(s.contact.whatsapp).replace(/\D/g, '') }, legalReviewConfirmed: this.legal };
     this.busy.set(true);
     this.api.put<any>('/admin/settings', body).subscribe({ next: (r) => { this.busy.set(false); this.s = r; this.toast.ok('Settings saved'); }, error: (e) => { this.busy.set(false); this.toast.err(e); } });
@@ -204,8 +206,8 @@ export class AdminReportsPage {
       @for (t of items(); track t._id) { <tr><td data-l="Date">{{t.createdAt | date:'d MMM, h:mm a'}}</td><td data-l="Reference" class="mono">{{t.reference}}</td><td data-l="From">{{t.from?.name}}<div class="sm muted">{{t.from?.userId}}</div></td><td data-l="To">{{t.to?.name}}<div class="sm muted">{{t.to?.userId}}</div></td><td data-l="Amount"><b>{{inr(t.amount)}}</b><div class="sm muted">earned income</div></td><td data-l="Note">{{t.note}}</td>
         <td data-l="Status"><app-badge [v]="t.status === 'completed' ? 'approved' : t.status"/></td>
         <td data-l="Actions">@if (t.status==='pending') { <div class="row wrap" style="gap:6px"><button type="button" class="btn btn-ok btn-sm" (click)="xfer(t,'completed')">Approve</button><button type="button" class="btn btn-danger btn-sm" (click)="xfer(t,'rejected')">Reject</button></div> } @else { <span class="sm muted">{{t.remarks}}</span> }</td></tr> }</tbody></table></div> }
-    @case ('banks') { <div class="tbl-wrap"><table class="stack-m"><thead><tr><th>User</th><th>Holder</th><th>Bank</th><th>Account</th><th>IFSC</th><th>Status</th><th>Actions</th></tr></thead><tbody>
-      @for (b of items(); track b._id) { <tr><td data-l="User">{{b.user?.name}}<div class="sm muted">{{b.user?.userId}}</div></td><td data-l="Holder">{{b.holderName}}</td><td data-l="Bank">{{b.bankName}}</td><td data-l="Account" class="mono">{{b.masked}}</td><td data-l="IFSC">{{b.ifsc}}</td><td data-l="Status"><app-badge [v]="b.status"/></td>
+    @case ('banks') { <div class="tbl-wrap"><table class="stack-m"><thead><tr><th>User</th><th>Holder</th><th>Bank</th><th>Account</th><th>IFSC</th><th>Passbook</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+      @for (b of items(); track b._id) { <tr><td data-l="User">{{b.user?.name}}<div class="sm muted">{{b.user?.userId}}</div></td><td data-l="Holder">{{b.holderName}}</td><td data-l="Bank">{{b.bankName}}</td><td data-l="Account" class="mono">{{b.masked}}</td><td data-l="IFSC">{{b.ifsc}}</td><td data-l="Passbook">@if (b.passbook) { <a [href]="file(b.passbook)" target="_blank" rel="noopener">View</a> } @else { <span class="muted">Not added</span> }</td><td data-l="Status"><app-badge [v]="b.status"/></td>
         <td data-l="Actions"><div class="row wrap" style="gap:6px">@if (b.status==='pending') { <button type="button" class="btn btn-ok btn-sm" (click)="bank(b,'verified')">Verify</button><button type="button" class="btn btn-danger btn-sm" (click)="bank(b,'rejected')">Reject</button> }
           <button type="button" class="btn btn-ghost btn-sm" (click)="reveal(b._id)">Show account no.</button></div></td></tr> }</tbody></table></div> }
     @case ('commissions') { <div class="tbl-wrap"><table class="stack-m"><thead><tr><th>Date</th><th>Referrer</th><th>Referred</th><th>Type</th><th>Basis</th><th>%</th><th>Commission</th><th>Status</th><th>Actions</th></tr></thead><tbody>

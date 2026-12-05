@@ -14,6 +14,7 @@ import { COMMON, showErr } from '../../shared/common';
     @else { <div class="grid g3">@for (b of list(); track b._id) {
       <div class="card bank"><div class="row between"><div class="ic"><lucide-icon name="landmark" [size]="20"/></div><app-badge [v]="b.status"/></div>
         <div class="acc">{{b.masked}}</div><div class="strong">{{b.bankName}}</div><div class="sm muted">{{b.holderName}} · {{b.ifsc}} · {{b.type}}</div>
+        <div class="sm" style="margin-top:4px">@if (b.passbook) { Passbook: <a [href]="file(b.passbook)" target="_blank" rel="noopener">View</a> · <label class="lnk">Replace<input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" hidden (change)="addPassbook(b, $event)"></label> } @else { <label class="lnk">Add passbook photo<input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" hidden (change)="addPassbook(b, $event)"></label> }</div>
         @if (b.status === 'rejected' && b.rejectReason) { <div class="sm" style="color:var(--danger);margin-top:6px">Reason: {{b.rejectReason}}</div> }
         <div class="row mt wrap">@if (b.isDefault) { <span class="badge b-active">Default</span> } @else if (b.status === 'verified') { <button type="button" class="btn btn-ghost btn-sm" (click)="makeDefault(b)">Make default</button> }
           <button type="button" class="btn btn-danger btn-sm" (click)="remove(b)">Remove</button></div></div> }</div> }
@@ -26,24 +27,33 @@ import { COMMON, showErr } from '../../shared/common';
       <div class="grid g2"><div class="field" [class.err]="e('accountNumber')"><label>Account number</label><input formControlName="accountNumber" inputmode="numeric" autocomplete="off"><span class="err-t">{{e('accountNumber')?'9–18 digits, numbers only':''}}</span></div>
         <div class="field" [class.err]="e('ifsc')"><label>IFSC code</label><input formControlName="ifsc" style="text-transform:uppercase" maxlength="11" autocomplete="off"><span class="err-t">{{e('ifsc')?'Format: ABCD0123456':''}}</span></div></div>
       <div class="field"><label>Account type</label><select formControlName="type"><option value="savings">Savings</option><option value="current">Current</option></select></div>
+      <div class="field"><label>Bank passbook (photo or PDF, optional)</label><input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" (change)="pickPassbook($event)"><span class="hint">First page of the passbook with your name, account number and IFSC. Max 5 MB. Our team sees it when verifying.</span></div>
       <label class="row sm" style="margin-bottom:14px"><input type="checkbox" formControlName="isDefault"> Set as default</label>
       <button class="btn btn-primary btn-block" [disabled]="busy()">{{busy() ? 'Saving…' : 'Submit for verification'}}</button></form></app-modal>`,
   styles: [`.bank{display:grid;gap:6px}.ic{width:42px;height:42px;border-radius:12px;background:var(--ink);color:var(--gold-2);display:grid;place-items:center}.acc{font-size:1.25rem;font-weight:800;letter-spacing:.12em;color:var(--ink);margin:12px 0 4px}
-  .alert-err{background:#fdecec;color:#8a1f1f;border:1px solid #f3c2c2;border-radius:10px;padding:10px 12px;font-size:.88rem;font-weight:600}`] })
+  .lnk{color:var(--gold-deep);font-weight:700;text-decoration:underline;cursor:pointer}.alert-err{background:#fdecec;color:#8a1f1f;border:1px solid #f3c2c2;border-radius:10px;padding:10px 12px;font-size:.88rem;font-weight:600}`] })
 export class BanksPage implements OnInit {
-  api = inject(Api); toast = inject(ToastService); fb = inject(FormBuilder); confirm = inject(Confirm);
+  api = inject(Api); toast = inject(ToastService); fb = inject(FormBuilder); confirm = inject(Confirm); file = fileUrl; passbook: File | null = null;
   list = signal<any[]>([]); loading = signal(true); add = signal(false); busy = signal(false); serverErr = signal('');
   f = this.fb.nonNullable.group({ holderName: ['', [Validators.required, Validators.minLength(2)]], bankName: ['', [Validators.required, Validators.minLength(2)]], accountNumber: ['', [Validators.required, Validators.pattern(/^\d{9,18}$/)]],
     ifsc: ['', [Validators.required, Validators.pattern(/^[A-Za-z]{4}0[A-Za-z0-9]{6}$/)]], type: ['savings'], isDefault: [false] });
   e = (n: string) => showErr(this.f.get(n));
+  private okFile(f: File | null | undefined) { if (!f) return true; if (!/^(image\/(png|jpeg|webp)|application\/pdf)$/.test(f.type) || f.size > 5 * 1024 * 1024) { this.toast.err('Passbook must be a JPG, PNG, WEBP or PDF under 5 MB'); return false; } return true; }
+  pickPassbook(e: Event) { const el = e.target as HTMLInputElement; const f = el.files?.[0] || null; if (!this.okFile(f)) { el.value = ''; this.passbook = null; return; } this.passbook = f; }
+  addPassbook(b: any, e: Event) {
+    const el = e.target as HTMLInputElement; const f = el.files?.[0]; el.value = ''; if (!f || !this.okFile(f)) return;
+    const fd = new FormData(); fd.append('passbook', f);
+    this.api.post(`/banks/${b._id}/passbook`, fd).subscribe({ next: () => { this.toast.ok('Passbook saved'); this.load(); }, error: (er) => this.toast.err(er) });
+  }
   ngOnInit() { this.load(); }
   load() { this.api.get<any[]>('/banks').subscribe({ next: (r) => { this.list.set(r); this.loading.set(false); }, error: (e) => { this.loading.set(false); this.toast.err(e); } }); }
   save() {
     this.f.markAllAsTouched(); this.serverErr.set(''); if (this.f.invalid) return;
     const v = this.f.getRawValue(); const body = { ...v, accountNumber: v.accountNumber.replace(/\s/g, ''), ifsc: v.ifsc.trim().toUpperCase(), holderName: v.holderName.trim(), bankName: v.bankName.trim() };
+    const fd = new FormData(); Object.entries(body).forEach(([k, val]) => fd.append(k, String(val))); if (this.passbook) fd.append('passbook', this.passbook);
     this.busy.set(true);
-    this.api.post('/banks', body).subscribe({
-      next: () => { this.busy.set(false); this.add.set(false); this.f.reset({ holderName: '', bankName: '', accountNumber: '', ifsc: '', type: 'savings', isDefault: false }); this.toast.ok('Bank account submitted for verification'); this.load(); },
+    this.api.post('/banks', fd).subscribe({
+      next: () => { this.busy.set(false); this.add.set(false); this.passbook = null; this.f.reset({ holderName: '', bankName: '', accountNumber: '', ifsc: '', type: 'savings', isDefault: false }); this.toast.ok('Bank account submitted for verification'); this.load(); },
       error: (e) => { this.busy.set(false); this.serverErr.set(e?.error?.message || (e?.status === 0 ? 'Cannot reach the server' : 'Could not save the bank account')); this.toast.err(e); } });
   }
   makeDefault(b: any) { this.api.patch(`/banks/${b._id}/default`).subscribe({ next: () => this.load(), error: (e) => this.toast.err(e) }); }

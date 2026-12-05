@@ -8,7 +8,7 @@ import { Api, Auth, VendorAuth, Site, NotifySound, fileUrl } from '../../core/co
   <header class="nav" [class.solid]="scrolled()"><div class="container bar">
     <a routerLink="/" class="brand" aria-label="Kings Lioness home"><img class="mk" src="assets/brand/logo-mark.png" alt=""><img class="wm" src="assets/brand/logo-wordmark.png" alt="Kings Lioness"></a>
     <nav class="links" aria-label="Main">
-      @if (isVendor()) { <a routerLink="/vendor-portal/dashboard" routerLinkActive="on">Vendor details</a> } @else {
+      @if (isVendor()) { <a routerLink="/vendor-portal/dashboard" routerLinkActive="on">Vendor details</a><a routerLink="/vendor-portal/wallet" routerLinkActive="on">Wallet</a> } @else {
       <a routerLink="/" routerLinkActive="on" [routerLinkActiveOptions]="{exact:true}">Home</a>
       @if (isUser()) { <a routerLink="/bookings" routerLinkActive="on">Bookings</a><a routerLink="/vendors" routerLinkActive="on">Vendors</a> } @else { <a routerLink="/" fragment="services">Bookings</a><a routerLink="/vendors" routerLinkActive="on">Vendors</a> }<a routerLink="/" fragment="about">About Us</a><a routerLink="/" fragment="contact">Contact</a>
       @if (auth.me()?.role === 'user') { <a routerLink="/wallet" routerLinkActive="on">Wallet</a><a routerLink="/history" routerLinkActive="on">History</a><a routerLink="/referrals" routerLinkActive="on">Referrals</a> }
@@ -28,7 +28,7 @@ import { Api, Auth, VendorAuth, Site, NotifySound, fileUrl } from '../../core/co
 
   @if (drawer()) { <div class="scrim" (click)="drawer.set(false)"></div>
     <aside class="drawer-nav" (click)="drawer.set(false)"><div class="row between"><img src="assets/brand/logo-wordmark.png" alt="Kings Lioness" style="height:34px;width:auto"><button type="button" class="icb" aria-label="Close menu"><lucide-icon name="x" [size]="20"/></button></div>
-      <nav>@if (isVendor()) { <a routerLink="/vendor-portal/dashboard">Vendor details</a><hr><button type="button" (click)="va.logout()">Logout</button> } @else { <a routerLink="/">Home</a>@if (isUser()) { <a routerLink="/bookings">Bookings</a><a routerLink="/vendors">Vendors</a> } @else { <a routerLink="/" fragment="services">Bookings</a><a routerLink="/vendors">Vendors</a> }<a routerLink="/" fragment="about">About Us</a><a routerLink="/" fragment="contact">Contact</a>
+      <nav>@if (isVendor()) { <a routerLink="/vendor-portal/dashboard">Vendor details</a><a routerLink="/vendor-portal/wallet">Wallet</a><hr><button type="button" (click)="va.logout()">Logout</button> } @else { <a routerLink="/">Home</a>@if (isUser()) { <a routerLink="/bookings">Bookings</a><a routerLink="/vendors">Vendors</a> } @else { <a routerLink="/" fragment="services">Bookings</a><a routerLink="/vendors">Vendors</a> }<a routerLink="/" fragment="about">About Us</a><a routerLink="/" fragment="contact">Contact</a>
         @if (auth.me()?.role === 'user') { <hr><a routerLink="/wallet">Wallet</a><a routerLink="/history">History</a><a routerLink="/referrals">Referrals</a><a routerLink="/profile">Profile</a><a routerLink="/notifications">Notifications</a><button type="button" (click)="auth.logout()">Logout</button> }
         @else { <hr><a routerLink="/login">Login</a><a routerLink="/register" class="cta">Create account</a> } }</nav>
       <a class="wa-big" [href]="site.waLink()" target="_blank" rel="noopener"><lucide-icon name="phone" [size]="18"/> Chat with us on WhatsApp</a></aside> }
