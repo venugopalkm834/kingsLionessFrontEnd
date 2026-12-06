@@ -1,3 +1,3 @@
 // Production build (used by `npm run build`, i.e. when you push and the host builds the site).
-// Set both to your deployed API address. Example: api: 'https://kingslionessbackend.onrender.com/api', fileBase: 'https://kingslionessbackend.onrender.com'
-export const environment = { api: 'https://kingslionessbackend.onrender.com/api', fileBase: 'https://kingslionessbackend.onrender.com' };
+// The API is reached through the website address: https://kingslioness.com/api/... (the website host forwards /api/* and /uploads/* to the API, see render.yaml).
+export const environment = { api: 'https://kingslioness.com/api', fileBase: 'https://kingslioness.com' };
