@@ -39,14 +39,14 @@ import { Api, ToastService, VendorAuth, Auth, fileUrl, inr, toPaise } from '../.
       <div style="text-align:center"><h3>Payment sent</h3><div class="mono" style="font-size:1.6rem;font-weight:800;margin:6px 0">{{inr(r.amount)}}</div><p class="sm muted">Paid to {{r.recipientName}} ({{r.toUserId}}). The vendor has received it in their wallet.</p></div>
       <dl class="dl mt mb"><dt>Reference</dt><dd class="mono">{{r.reference}}</dd><dt>From</dt><dd>Earned income</dd>@if (r.note) { <dt>Note</dt><dd>{{r.note}}</dd> }</dl>
       <button type="button" class="btn btn-ghost btn-block" (click)="closePay()">Done</button>
-    } @else if (pay(); as v) {
+    } @else { @if (pay(); as v) {
       <div class="card" style="padding:12px 14px;margin-bottom:12px"><b>{{v.companyName}}</b><div class="sm muted">Vendor ID <span class="mono">{{v.vendorId}}</span> · {{v.name}}</div></div>
       <p class="sm muted mb">Paid from your <b>earned income</b>{{earned() === null ? '' : ' (available ' + inr(earned()!) + ')'}}. The vendor receives it immediately.</p>
       <div class="field"><label for="p-a">Amount (₹)</label><input id="p-a" type="number" inputmode="decimal" min="1" [(ngModel)]="amount"></div>
       <div class="field"><label for="p-n">Note (optional)</label><input id="p-n" maxlength="200" [(ngModel)]="note" placeholder="e.g. Order or booking number"></div>
       @if (!confirmed()) { <button type="button" class="btn btn-primary btn-block" (click)="review()">Review payment</button> }
       @else { <div class="card" style="padding:12px 14px;margin-bottom:12px;border-color:var(--gold)">You are paying <b>{{inr(cents())}}</b> to <b>{{v.companyName}}</b> ({{v.vendorId}}). This cannot be undone by you.</div>
-        <div class="row" style="gap:8px"><button type="button" class="btn btn-ghost grow" (click)="confirmed.set(false)">Edit</button><button type="button" class="btn btn-gold grow" [disabled]="busy()" (click)="send(v)">{{busy() ? 'Sending…' : 'Pay now'}}</button></div> } }
+        <div class="row" style="gap:8px"><button type="button" class="btn btn-ghost grow" (click)="confirmed.set(false)">Edit</button><button type="button" class="btn btn-gold grow" [disabled]="busy()" (click)="send(v)">{{busy() ? 'Sending…' : 'Pay now'}}</button></div> } } }
   </app-modal>
   <app-modal [open]="!!pic()" title="Photo" (close)="pic.set('')"><img [src]="pic()" alt="" style="width:100%;border-radius:12px"></app-modal>
   <app-modal [open]="!!menu()" [title]="(menu()?.companyName || '') + ' · Menu card'" (close)="menu.set(null)">
