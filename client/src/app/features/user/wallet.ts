@@ -138,19 +138,19 @@ import { COMMON, showErr } from '../../shared/common';
       <button type="button" class="btn btn-ghost btn-block" (click)="mode.set('')">Done</button>
     } @else {
       <form [formGroup]="tf" (ngSubmit)="lookup()" novalidate>
-        <div class="field"><label for="t-by">Find recipient by</label><select id="t-by" formControlName="by" (change)="tf.patchValue({value: ''}); found.set(null); lookupErr.set('')"><option value="userId">User ID</option><option value="mobile">Mobile number</option></select></div>
-        <div class="field" [class.err]="vErr() || lookupErr()"><label for="t-w">{{tf.value.by === 'mobile' ? 'Recipient mobile number' : 'Recipient User ID'}}</label>
-          <input id="t-w" formControlName="value" [attr.inputmode]="tf.value.by === 'mobile' ? 'numeric' : 'text'" [maxlength]="tf.value.by === 'mobile' ? 10 : 12" [placeholder]="tf.value.by === 'mobile' ? '10-digit mobile' : 'KL20260000'" (input)="onValue()" autocomplete="off" autocapitalize="characters">
-          <span class="err-t">{{vErr() ? (tf.value.by === 'mobile' ? 'Enter a valid 10-digit mobile number' : 'User ID looks like KL20260000') : lookupErr()}}</span>
+        <div class="field"><label for="t-by">Find recipient by</label><select id="t-by" formControlName="by" (change)="tf.patchValue({value: ''}); found.set(null); lookupErr.set('')"><option value="userId">User ID or Vendor ID</option><option value="mobile">Mobile number (users only)</option></select></div>
+        <div class="field" [class.err]="vErr() || lookupErr()"><label for="t-w">{{tf.value.by === 'mobile' ? 'Recipient mobile number' : 'Recipient User ID or Vendor ID'}}</label>
+          <input id="t-w" formControlName="value" [attr.inputmode]="tf.value.by === 'mobile' ? 'numeric' : 'text'" [maxlength]="tf.value.by === 'mobile' ? 10 : 12" [placeholder]="tf.value.by === 'mobile' ? '10-digit mobile' : 'KL20260000 or KLV1001'" (input)="onValue()" autocomplete="off" autocapitalize="characters">
+          <span class="err-t">{{vErr() ? (tf.value.by === 'mobile' ? 'Enter a valid 10-digit mobile number' : 'User ID looks like KL20260000. Vendor ID looks like KLV1001') : lookupErr()}}</span>
           @if (looking()) { <span class="hint">Searching…</span> }
-          @if (found(); as f) { <div class="found"><lucide-icon name="check" [size]="16"/> <div><b>{{f.name}}</b><div class="sm muted">{{f.userId}} · {{f.mobile}}</div></div></div> }</div>
+          @if (found(); as f) { <div class="found"><lucide-icon name="check" [size]="16"/> <div><b>{{f.name}}</b><div class="sm muted">{{f.vendor ? 'Vendor · ' : ''}}{{f.userId}}{{f.mobile ? ' · ' + f.mobile : ''}}</div></div></div> }</div>
         <div class="note mb">Only <b>earned income</b> can be transferred (available: <b>{{inr(d().wallet.earned)}}</b>). Principal cannot be transferred. The recipient receives it immediately.</div>
         <div class="field" [class.err]="er(tf, 'amount') || aErr()"><label for="t-a">Amount (₹)</label><input id="t-a" type="number" inputmode="decimal" formControlName="amount" (input)="rcpt.set(null)"><span class="err-t">{{aErr()}}</span></div>
         <div class="field"><label for="t-n">Description</label><input id="t-n" formControlName="note"></div>
         @if (!rcpt()) { <button class="btn btn-primary btn-block" [disabled]="busy()">{{busy() ? 'Checking…' : 'Review transfer'}}</button> }
       </form>
       @if (rcpt(); as r) {
-        <div class="sum"><div class="row between"><span>Recipient</span><b>{{r.name}}</b></div><div class="row between"><span>User ID</span><b class="mono">{{r.userId}}</b></div>@if (r.mobile) { <div class="row between"><span>Mobile</span><b class="mono">{{r.mobile}}</b></div> }
+        <div class="sum"><div class="row between"><span>Recipient</span><b>{{r.name}}</b></div><div class="row between"><span>{{r.vendor ? 'Vendor ID' : 'User ID'}}</span><b class="mono">{{r.userId}}</b></div>@if (r.mobile) { <div class="row between"><span>Mobile</span><b class="mono">{{r.mobile}}</b></div> }
           <div class="row between"><span>From</span><b>Earned income</b></div><div class="row between"><span>Delivery</span><b>Instant</b></div>
           <div class="row between tot"><span>Amount</span><b class="mono">{{inr(tp(tf.value.amount))}}</b></div></div>
         <div class="row mt"><button type="button" class="btn btn-ghost grow" (click)="rcpt.set(null)">Edit</button><button type="button" class="btn btn-gold grow" [disabled]="busy()" (click)="transfer()">{{busy() ? 'Sending…' : 'Send now'}}</button></div> } }
@@ -241,7 +241,7 @@ export class WalletPage implements OnInit {
     this.api.post('/wallet/withdrawals', { amount: toPaise(v.amount), bankId: v.bankId, notes: v.notes || undefined }, this.key).subscribe({ next: () => { this.mode.set(''); this.wf.reset({ bankId: v.bankId }); this.done('Withdrawal requested'); }, error: this.fail });
   }
   found = signal<any>(null); lookupErr = signal(''); looking = signal(false); private timer: any; me = inject(Auth).me;
-  validVal() { const v = this.tf.value; return v.by === 'mobile' ? /^[6-9]\d{9}$/.test(v.value || '') : /^KL\d{8,9}$/i.test(v.value || ''); }
+  validVal() { const v = this.tf.value; return v.by === 'mobile' ? /^[6-9]\d{9}$/.test(v.value || '') : /^(KL\d{8,9}|KLV\d{3,})$/i.test(v.value || ''); }
   vErr() { const t = this.tf.get('value'); if (!t?.touched && !t?.dirty) return false; return !!(this.tf.value.value) && !this.validVal(); }
   onValue() {
     this.rcpt.set(null); this.found.set(null); this.lookupErr.set(''); clearTimeout(this.timer);
@@ -257,6 +257,6 @@ export class WalletPage implements OnInit {
   }
   transfer() {
     const v = this.tf.getRawValue(); this.busy.set(true);
-    this.api.post<any>('/wallet/transfers', { by: v.by, value: v.by === 'mobile' ? v.value : v.value.toUpperCase(), source: 'earned', amount: toPaise(v.amount), note: v.note || undefined }, this.key).subscribe({ next: (r) => { this.receipt.set(r); this.tf.reset({ by: 'userId' }); this.found.set(null); this.rcpt.set(null); this.done('Transfer request sent for admin approval'); }, error: this.fail });
+    this.api.post<any>('/wallet/transfers', { by: v.by, value: v.by === 'mobile' ? v.value : v.value.toUpperCase(), source: 'earned', amount: toPaise(v.amount), note: v.note || undefined }, this.key).subscribe({ next: (r) => { this.receipt.set(r); this.tf.reset({ by: 'userId' }); this.found.set(null); this.rcpt.set(null); this.done('Transfer sent'); }, error: this.fail });
   }
 }
