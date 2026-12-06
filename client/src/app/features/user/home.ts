@@ -30,18 +30,7 @@ const DEFAULT_SERVICES = [
         <div class="dots">@for (b of banners(); track b._id; let i = $index) { <button type="button" [class.on]="i === bi()" (click)="goto(i)" [attr.aria-label]="'Banner ' + (i + 1)"></button> }</div> }
     </div></div></section> }
 
-  <section class="hero"><div class="container hgrid">
-    <div class="hcopy">
-      <h1>Everything you need, <em>all in one place.</em></h1>
-      <p class="lead">Discover trusted services, manage your bookings, and enjoy a seamless experience with our all-in-one platform.</p>
-      <div class="row wrap"><a routerLink="/" fragment="services" class="btn btn-navy">Explore Services</a><button type="button" class="btn btn-gold" (click)="book(services()[0])">Book a Service</button></div>
-      @if (auth.me()?.role !== 'user') { <div class="signin"><span>Already a member?</span><a routerLink="/login" class="btn btn-gold btn-sm">Login</a><a routerLink="/register" class="btn btn-ghost btn-sm">Create account</a></div> }
-      <div class="facts"><div><b>6</b><span>service lines</span></div><div><b>24 h</b><span>booking response</span></div><div><b>1</b><span>wallet for everything</span></div></div>
-    </div>
-    <div class="collage" aria-hidden="true">
-      <img class="c1" src="assets/services/civil-works.svg" alt=""><img class="c2" src="assets/services/home-appliances.svg" alt=""><img class="c3" src="assets/services/logistics.svg" alt="">
-      <span class="stamp"><img src="assets/brand/logo-mark.png" alt=""></span>
-    </div></div></section>
+
 
   <section id="services" class="sec container">
     <div class="head"><h2>Pick a service.<br>We handle the rest.</h2><p class="muted">Each category comes with verified professionals, a unique booking ID and live status from request to completion.</p></div>
