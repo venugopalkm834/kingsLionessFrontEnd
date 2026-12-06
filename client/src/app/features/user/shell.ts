@@ -47,7 +47,7 @@ import { Api, Auth, VendorAuth, Site, NotifySound, fileUrl } from '../../core/co
     <a routerLink="/" routerLinkActive="on" [routerLinkActiveOptions]="{exact:true}"><lucide-icon name="home" [size]="20"/>Home</a>
     <a routerLink="/bookings" routerLinkActive="on"><lucide-icon name="calendar-check" [size]="20"/>Bookings</a>
     <a routerLink="/wallet" routerLinkActive="on" class="mid"><span><lucide-icon name="wallet" [size]="22"/></span>Wallet</a>
-    <a routerLink="/referrals" routerLinkActive="on"><lucide-icon name="gift" [size]="20"/>Referrals</a>
+    <a routerLink="/vendors" routerLinkActive="on"><lucide-icon name="store" [size]="20"/>Vendors</a>
     <a routerLink="/profile" routerLinkActive="on"><lucide-icon name="user" [size]="20"/>Profile</a></nav> }`,
   styles: [`.vname{font-weight:700;font-size:.85rem;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .nav{position:sticky;top:0;z-index:100;background:var(--ink);border-bottom:1px solid rgba(212,165,58,.25)}
