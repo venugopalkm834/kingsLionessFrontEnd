@@ -1,4 +1,4 @@
 {
-  "/api": { "target": "https://kingslioness.com", "secure": true, "changeOrigin": true },
-  "/uploads": { "target": "https://kingslioness.com", "secure": true, "changeOrigin": true }
+  "/api": { "target": "https://kingslionessbackend.onrender.com", "secure": true, "changeOrigin": true },
+  "/uploads": { "target": "https://kingslionessbackend.onrender.com", "secure": true, "changeOrigin": true }
 }
