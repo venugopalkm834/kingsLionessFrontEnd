@@ -53,6 +53,7 @@ export class VendorAuth {
   refresh() { return this.api.get<VendorMe>('/vendor/me').pipe(tap(this.keep)); }
   update(b: any) { return this.api.put<VendorMe>('/vendor/me', b).pipe(tap(this.keep)); }
   addImages(fd: FormData) { return this.api.post<VendorMe>('/vendor/me/images', fd).pipe(tap(this.keep)); }
+  resolveMapLink(url: string) { return this.api.post<{ location: { lat: number; lng: number } }>('/vendor/resolve-map-link', { url }); }
   removeImage(path: string) { return this.api.post<VendorMe>('/vendor/me/images/remove', { path }).pipe(tap(this.keep)); }
   logout() { write('kl_vendor_token', null); write('kl_vendor', null); this.me.set(null); this.router.navigate(['/vendor-portal']); }
 }
