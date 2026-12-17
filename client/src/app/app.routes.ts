@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { userGuard, adminGuard, vendorGuard } from './core/core';
+import { userGuard, adminGuard, vendorGuard, partnerGuard } from './core/core';
 const a = () => import('./features/admin/pages');
 const b = () => import('./features/admin/pages2');
 const c = () => import('./features/admin/content');
@@ -19,6 +19,7 @@ export const routes: Routes = [
     { path: 'banners', loadComponent: () => c().then((m) => m.AdminBannersPage) },
     { path: 'sound', loadComponent: () => c().then((m) => m.AdminSoundPage) },
     { path: 'vendors', loadComponent: () => c().then((m) => m.AdminVendorsPage) },
+    { path: 'partners', loadComponent: () => c().then((m) => m.AdminPartnersPage) },
     { path: 'vendor-withdrawals', loadComponent: () => c().then((m) => m.AdminVendorWithdrawalsPage) },
     { path: ':kind', loadComponent: () => b().then((m) => m.AdminListPage) },
   ] },
@@ -27,6 +28,9 @@ export const routes: Routes = [
     { path: 'login', loadComponent: () => import('./features/user/auth').then((m) => m.AuthPage) },
     { path: 'register', loadComponent: () => import('./features/user/auth').then((m) => m.AuthPage), data: { register: true } },
     { path: 'vendors', loadComponent: () => import('./features/user/vendors').then((m) => m.VendorsPage) },
+    { path: 'partners', loadComponent: () => import('./features/user/partners').then((m) => m.PartnersPage) },
+    { path: 'partner-portal', loadComponent: () => import('./features/partner/partner').then((m) => m.PartnerPortalPage) },
+    { path: 'partner-portal/dashboard', canActivate: [partnerGuard], loadComponent: () => import('./features/partner/partner').then((m) => m.PartnerDashboardPage) },
     { path: 'vendor-portal', loadComponent: () => import('./features/vendor/vendor').then((m) => m.VendorPortalPage) },
     { path: 'vendor-portal/wallet', canActivate: [vendorGuard], loadComponent: () => import('./features/vendor/wallet').then((m) => m.VendorWalletPage) },
     { path: 'vendor-portal/dashboard', canActivate: [vendorGuard], loadComponent: () => import('./features/vendor/vendor').then((m) => m.VendorDashboardPage) },

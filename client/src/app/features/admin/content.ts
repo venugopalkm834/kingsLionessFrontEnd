@@ -271,3 +271,77 @@ export class AdminVendorWithdrawalsPage implements OnInit {
   }
   reveal(w: any) { this.api.get<any>(`/admin/vendor-withdrawals/${w._id}/reveal`).subscribe({ next: (r) => this.acct.set(r), error: (e) => this.toast.err(e) }); }
 }
+
+/* ============ ADMIN: partners. Approve new partners, see every partner's businesses and their totals. ============ */
+@Component({ standalone: true, imports: COMMON, template: `
+  <div class="page-head"><div><h2>Partners</h2><p class="muted">Approve new partners and see the businesses each partner has listed.</p></div></div>
+  @if (summary(); as s) {
+    <div class="pstats">
+      <div class="ps"><b>{{s.partners}}</b><span>Partners</span></div><div class="ps"><b>{{s.pending}}</b><span>Waiting for approval</span></div><div class="ps"><b>{{s.approved}}</b><span>Approved</span></div><div class="ps"><b>{{s.blocked}}</b><span>Blocked</span></div>
+      <div class="ps"><b>{{s.businesses}}</b><span>Total businesses</span></div><div class="ps"><b>{{s.activeBusinesses}}</b><span>Live businesses</span></div></div>
+    @if (s.categories?.length) { <div class="pchips">@for (c of s.categories; track c.name) { <span class="pchip">{{c.name}} · {{c.count}}</span> }</div> } }
+  <div class="card" style="padding:14px 16px;margin:14px 0"><div class="grid g2">
+    <div class="field"><label for="ap-q">Search</label><input id="ap-q" type="search" placeholder="Partner ID, name, business, mobile, city, pincode" [(ngModel)]="q" (ngModelChange)="load()"></div>
+    <div class="field"><label for="ap-s">Status</label><select id="ap-s" [(ngModel)]="status" (ngModelChange)="load()"><option value="">All</option><option value="pending">Waiting for approval</option><option value="active">Approved</option><option value="blocked">Blocked</option></select></div></div></div>
+  @if (loading()) { <app-skeleton [n]="3" [h]="130"/> }
+  @else if (!items().length) { <div class="card"><app-empty title="No partners" text="Partners who register from the Partners page will appear here."/></div> }
+  @else { <div class="grid g2">@for (p of items(); track p._id) {
+    <article class="card" style="padding:16px 18px;display:grid;gap:6px">
+      <div class="row between wrap"><h3 style="margin:0">{{p.businessName || p.name}}</h3><app-badge [v]="p.status === 'active' ? 'approved' : p.status === 'blocked' ? 'suspended' : 'pending'"/></div>
+      <p class="sm muted" style="margin:0">{{p.name}} · <span class="mono">{{p.mobile}}</span> · <b class="mono">{{p.partnerId}}</b>@if (p.email) { · {{p.email}} }</p>
+      <p class="sm" style="margin:0">{{p.address}}{{p.city ? ', ' + p.city : ''}}{{p.pincode ? ' - ' + p.pincode : ''}}</p>
+      <p class="sm" style="margin:0">Registered {{p.createdAt | date:'mediumDate'}}</p>
+      <div class="tot"><div><b>{{p.totals.businesses}}</b><span>Businesses</span></div><div><b>{{p.totals.active}}</b><span>Live</span></div><div><b>{{p.totals.inactive}}</b><span>Off</span></div><div><b>{{p.totals.hidden}}</b><span>Hidden</span></div><div><b>{{p.totals.enterprises}}/{{p.totals.services}}</b><span>Ent./Serv.</span></div><div><b>{{p.totals.photos}}</b><span>Photos</span></div></div>
+      @if (p.totals.categories.length) { <div class="pchips">@for (c of p.totals.categories; track c.name) { <span class="pchip">{{c.name}} · {{c.count}}</span> }</div> }
+      <div class="row wrap" style="gap:8px;margin-top:6px">
+        <button type="button" class="btn btn-gold btn-sm" (click)="open(p)">View businesses</button>
+        @if (p.status !== 'active') { <button type="button" class="btn btn-primary btn-sm" (click)="set(p, 'active')">{{p.status === 'blocked' ? 'Unblock' : 'Approve'}}</button> }
+        @if (p.status !== 'blocked') { <button type="button" class="btn btn-ghost btn-sm" (click)="set(p, 'blocked')">{{p.status === 'pending' ? 'Reject' : 'Block'}}</button> }
+        <button type="button" class="btn btn-danger btn-sm" (click)="del(p)">Delete</button></div>
+    </article> }</div> }
+
+  <app-modal [open]="!!det()" [title]="(det()?.partner?.businessName || det()?.partner?.name || '') + ' · businesses'" (close)="det.set(null)">
+    @if (det(); as d) {
+      <p class="sm muted mb"><b class="mono">{{d.partner.partnerId}}</b> · {{d.partner.name}} · {{d.partner.mobile}}{{d.partner.email ? ' · ' + d.partner.email : ''}}<br>{{d.partner.address}}{{d.partner.city ? ', ' + d.partner.city : ''}}{{d.partner.pincode ? ' - ' + d.partner.pincode : ''}}</p>
+      <div class="tot mb"><div><b>{{d.summary.total}}</b><span>Businesses</span></div><div><b>{{d.summary.active}}</b><span>Live</span></div><div><b>{{d.summary.inactive}}</b><span>Off</span></div><div><b>{{d.summary.hidden}}</b><span>Hidden</span></div><div><b>{{d.summary.enterprises}}/{{d.summary.services}}</b><span>Ent./Serv.</span></div><div><b>{{d.summary.photos}}</b><span>Photos</span></div></div>
+      @if (!d.businesses.length) { <p class="muted">This partner has not added any business yet.</p> }
+      @for (b of d.businesses; track b.id) {
+        <div class="bd">
+          @if (b.images.length) { <div class="ph">@for (im of b.images; track im) { <a [href]="file(im)" target="_blank" rel="noopener"><img [src]="file(im)" [alt]="b.name"></a> }</div> }
+          <div class="row between wrap"><b>{{b.name}}</b><span class="sm muted">{{b.hidden ? 'Hidden by admin' : b.status === 'active' ? 'Live' : 'Switched off'}}</span></div>
+          <p class="sm muted" style="margin:0">{{b.kind === 'enterprise' ? 'Enterprise' : 'Service'}} · {{b.category}} · <span class="mono">{{b.businessId}}</span> · added {{b.createdAt | date:'mediumDate'}}</p>
+          @if (b.description) { <p class="sm" style="margin:0">{{b.description}}</p> }
+          @if (b.offerings.length) { <p class="sm" style="margin:0"><b>Offers:</b> {{b.offerings.join(', ')}}</p> }
+          <p class="sm" style="margin:0">{{b.address}}{{b.city ? ', ' + b.city : ''}}{{b.pincode ? ' - ' + b.pincode : ''}}</p>
+          <p class="sm" style="margin:0">Call {{b.contactMobile}}{{b.whatsapp ? ' · WhatsApp ' + b.whatsapp : ''}}{{b.email ? ' · ' + b.email : ''}}{{b.website ? ' · ' + b.website : ''}}</p>
+          @if (b.hours || b.priceInfo || b.establishedYear || b.teamSize) { <p class="sm muted" style="margin:0">{{b.hours}}{{b.hours && b.priceInfo ? ' · ' : ''}}{{b.priceInfo}}{{b.establishedYear ? ' · Since ' + b.establishedYear : ''}}{{b.teamSize ? ' · Team of ' + b.teamSize : ''}}</p> }
+          @if (b.hidden && b.hiddenReason) { <p class="sm" style="margin:0;color:#B42318">Hidden: {{b.hiddenReason}}</p> }
+          <div class="row wrap" style="gap:8px;margin-top:4px">
+            @if (!b.hidden) { <input class="grow" style="min-width:160px" placeholder="Reason for hiding (optional)" [(ngModel)]="reasons[b.id]"> <button type="button" class="btn btn-ghost btn-sm" (click)="hide(b, true)">Hide from customers</button> }
+            @else { <button type="button" class="btn btn-primary btn-sm" (click)="hide(b, false)">Show again</button> }</div>
+        </div> } }
+  </app-modal>`,
+  styles: [`.pstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.ps{background:#fff;border:1px solid var(--border);border-radius:14px;padding:12px 14px;display:grid}.ps b{font-size:1.4rem}.ps span{color:var(--muted);font-size:.8rem}
+  .pchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.pchip{background:var(--bg);border:1px solid var(--border);padding:3px 10px;border-radius:99px;font-size:.78rem;font-weight:600}
+  .tot{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-top:4px}.tot div{background:var(--bg);border-radius:10px;padding:8px 6px;text-align:center;display:grid}.tot b{font-size:1.05rem}.tot span{font-size:.68rem;color:var(--muted)}
+  .bd{border:1px solid var(--border);border-radius:14px;padding:12px;display:grid;gap:5px;margin-bottom:10px}.ph{display:flex;gap:6px;overflow-x:auto}.ph img{height:70px;width:96px;object-fit:cover;border-radius:10px}
+  @media(max-width:560px){.tot{grid-template-columns:repeat(3,minmax(0,1fr))}}`] })
+export class AdminPartnersPage implements OnInit {
+  api = inject(Api); toast = inject(ToastService); confirm = inject(Confirm); file = fileUrl;
+  items = signal<any[]>([]); summary = signal<any>(null); loading = signal(true); det = signal<any>(null); q = ''; status = ''; reasons: Record<string, string> = {}; private t: any;
+  ngOnInit() { this.fetch(); }
+  load() { clearTimeout(this.t); this.t = setTimeout(() => this.fetch(), 300); }
+  fetch() { const p: any = { limit: 100 }; if (this.q.trim()) p.search = this.q.trim(); if (this.status) p.status = this.status; this.api.get<any>('/admin/partners', p).subscribe({ next: (r) => { this.items.set(r.items || []); this.summary.set(r.summary); this.loading.set(false); }, error: (e) => { this.loading.set(false); this.toast.err(e); } }); }
+  open(p: any) { this.api.get<any>('/admin/partners/' + p._id).subscribe({ next: (d) => this.det.set(d), error: (e) => this.toast.err(e) }); }
+  async set(p: any, status: string) {
+    if (status === 'blocked' && !(await this.confirm.ask(p.status === 'pending' ? 'Reject this partner?' : 'Block this partner?', 'They will not be able to sign in, and their businesses are hidden from customers.', true))) return;
+    this.api.patch<any>('/admin/partners/' + p._id, { status }).subscribe({ next: () => { this.toast.ok('Partner updated'); this.fetch(); }, error: (e) => this.toast.err(e) });
+  }
+  async del(p: any) {
+    if (!(await this.confirm.ask('Delete this partner?', 'The partner and all their businesses and photos are removed permanently.', true))) return;
+    this.api.del<any>('/admin/partners/' + p._id).subscribe({ next: () => { this.toast.ok('Partner deleted'); this.fetch(); }, error: (e) => this.toast.err(e) });
+  }
+  hide(b: any, hidden: boolean) {
+    this.api.patch<any>('/admin/partner-businesses/' + b.id, { hidden, reason: (this.reasons[b.id] || '').trim() }).subscribe({ next: () => { this.toast.ok(hidden ? 'Hidden from customers' : 'Visible again'); const d = this.det(); if (d) this.open(d.partner); this.fetch(); }, error: (e) => this.toast.err(e) });
+  }
+}

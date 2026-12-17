@@ -30,7 +30,40 @@ const DEFAULT_SERVICES = [
         <div class="dots">@for (b of banners(); track b._id; let i = $index) { <button type="button" [class.on]="i === bi()" (click)="goto(i)" [attr.aria-label]="'Banner ' + (i + 1)"></button> }</div> }
     </div></div></section> }
 
+  @if (partners().length) {
+    <section class="pstrip" aria-label="Partner services"><div class="container">
+      <div class="phead"><div><h2>Partner services</h2><p class="muted">Trusted businesses and service providers near you.</p></div><a routerLink="/partners" class="btn btn-ghost btn-sm">View all{{ptotal() > partners().length ? ' (' + ptotal() + ')' : ''}}</a></div>
+      <div class="pgrid3">@for (b of partners(); track b.id) {
+        <article class="card pcard">
+          @if (b.images?.length) { <img class="pimg" [src]="file(b.images[0])" [alt]="b.name" loading="lazy"> }
+          <div class="pbody">
+            <h3>{{b.name}}</h3>
+            <p class="psub">{{b.kind === 'enterprise' ? 'Enterprise' : 'Service'}} · {{b.category}}@if (b.owner) { · by {{b.owner}} }</p>
+            <p class="pline"><lucide-icon name="map-pin" [size]="14"/> <span>{{b.address}}{{b.city ? ', ' + b.city : ''}}{{b.pincode ? ' - ' + b.pincode : ''}}</span></p>
+            @if (b.description) { <p class="pdesc">{{b.description}}</p> }
+            @if (b.offerings?.length) { <div class="ptags">@for (o of b.offerings.slice(0, 3); track o) { <span>{{o}}</span> }</div> }
+            @if (b.hours || b.priceInfo) { <p class="psub">{{b.hours}}{{b.hours && b.priceInfo ? ' · ' : ''}}{{b.priceInfo}}</p> }
+            <div class="pacts">
+              <a class="btn btn-gold btn-sm" [href]="'tel:+91' + b.contactMobile">Call</a>
+              @if (b.whatsapp) { <a class="btn btn-ghost btn-sm" [href]="'https://wa.me/91' + b.whatsapp" target="_blank" rel="noopener">WhatsApp</a> }
+              @if (b.website) { <a class="btn btn-ghost btn-sm" [href]="b.website" target="_blank" rel="noopener noreferrer">Website</a> }
+              <a class="btn btn-ghost btn-sm" [href]="pdir(b)" target="_blank" rel="noopener">Directions</a></div>
+          </div>
+        </article> }</div>
+    </div></section> }
 
+  <section class="hero"><div class="container hgrid">
+    <div class="hcopy">
+      <h1>Everything you need, <em>all in one place.</em></h1>
+      <p class="lead">Discover trusted services, manage your bookings, and enjoy a seamless experience with our all-in-one platform.</p>
+      <div class="row wrap"><a routerLink="/" fragment="services" class="btn btn-navy">Explore Services</a><button type="button" class="btn btn-gold" (click)="book(services()[0])">Book a Service</button></div>
+      @if (auth.me()?.role !== 'user') { <div class="signin"><span>Already a member?</span><a routerLink="/login" class="btn btn-gold btn-sm">Login</a><a routerLink="/register" class="btn btn-ghost btn-sm">Create account</a></div> }
+      <div class="facts"><div><b>6</b><span>service lines</span></div><div><b>24 h</b><span>booking response</span></div><div><b>1</b><span>wallet for everything</span></div></div>
+    </div>
+    <div class="collage" aria-hidden="true">
+      <img class="c1" src="assets/services/civil-works.svg" alt=""><img class="c2" src="assets/services/home-appliances.svg" alt=""><img class="c3" src="assets/services/logistics.svg" alt="">
+      <span class="stamp"><img src="assets/brand/logo-mark.png" alt=""></span>
+    </div></div></section>
 
   <section id="services" class="sec container">
     <div class="head"><h2>Pick a service.<br>We handle the rest.</h2><p class="muted">Each category comes with verified professionals, a unique booking ID and live status from request to completion.</p></div>
@@ -82,7 +115,7 @@ const DEFAULT_SERVICES = [
         <button class="btn btn-primary btn-block" [disabled]="busy()">{{busy() ? 'Submitting…' : 'Submit booking'}}</button>
       </form> }
   </app-modal>`,
-  styles: [`.btn-wa{background:#25D366;color:#fff;border:0;display:inline-flex;align-items:center;justify-content:center;gap:6px}.btn-wa:hover{background:#1EBE5B}
+  styles: [`.pstrip{padding:26px 0 6px}.phead{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:14px}.phead h2{margin:0}.phead p{margin:2px 0 0}.pgrid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.pcard{padding:0;overflow:hidden;display:flex;flex-direction:column}.pimg{width:100%;height:150px;object-fit:cover}.pbody{padding:14px 16px 16px;display:grid;gap:6px;align-content:start;flex:1}.pbody h3{margin:0;font-size:1.05rem}.pbody p{margin:0}.psub{color:var(--muted);font-size:.84rem}.pline{display:flex;gap:6px;align-items:flex-start;font-size:.9rem}.pdesc{font-size:.9rem;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.ptags{display:flex;flex-wrap:wrap;gap:6px}.ptags span{background:var(--bg);border:1px solid var(--border);padding:2px 9px;border-radius:99px;font-size:.76rem}.pacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}@media(max-width:980px){.pgrid3{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:620px){.pgrid3{grid-template-columns:1fr}}.btn-wa{background:#25D366;color:#fff;border:0;display:inline-flex;align-items:center;justify-content:center;gap:6px}.btn-wa:hover{background:#1EBE5B}
   .banners{background:var(--ink);padding:14px 0;border-bottom:3px solid var(--gold)}.bwrap{position:relative;border-radius:20px;overflow:hidden;aspect-ratio:16/6;background:#111}
   .slide{position:absolute;inset:0;opacity:0;transition:opacity .6s var(--ease);pointer-events:none}.slide.on{opacity:1;pointer-events:auto}.slide a,.slide img{display:block;width:100%;height:100%}.slide img{object-fit:cover}
   .cap{position:absolute;left:0;right:0;bottom:0;padding:34px 22px 16px;background:linear-gradient(transparent,rgba(0,0,0,.72));color:#fff;display:grid;gap:2px}.cap b{font:800 clamp(1.05rem,2.6vw,1.8rem) var(--display)}.cap span{font-size:clamp(.82rem,1.6vw,1rem);color:#EDE9DD}
@@ -124,6 +157,8 @@ export class HomePage implements OnInit, OnDestroy {
   audio: File | null = null; today = new Date().toISOString().slice(0, 10);
   bf = this.fb.nonNullable.group({ mobile: ['', [Validators.required, Validators.pattern(/^[6-9]\d{9}$/)]], serviceName: ['', [Validators.required, Validators.minLength(2)]], description: [''], quantity: [1, [Validators.required, Validators.min(1)]],
     address: ['', [Validators.required, Validators.minLength(5)]], preferredDate: ['', Validators.required], additional: [''] });
+  partners = signal<any[]>([]); ptotal = signal(0);
+  pdir(b: any) { return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([b.name, b.address, b.city, b.pincode].filter(Boolean).join(', ')); }
   banners = signal<any[]>([]); bi = signal(0); file = fileUrl; private bt: any;
   // a banner whose picture is missing on the server is hidden, instead of showing a broken image
   dropBanner(b: any) { this.banners.update((a) => a.filter((x) => x._id !== b._id)); this.bi.set(0); }
@@ -132,6 +167,7 @@ export class HomePage implements OnInit, OnDestroy {
   private restart() { clearInterval(this.bt); if (this.banners().length > 1) this.bt = setInterval(() => this.bi.set((this.bi() + 1) % this.banners().length), 5000); }
   ngOnDestroy() { clearInterval(this.bt); }
   ngOnInit() {
+    this.api.get<any>('/partner-businesses').subscribe({ next: (r) => { const all = r.items || []; this.ptotal.set(all.length); this.partners.set(all.slice(0, 6)); }, error: () => {} });
     this.api.get<any[]>('/banners').subscribe({ next: (b) => { this.banners.set(b); this.restart(); }, error: () => {} });
     this.api.get<any[]>('/services').subscribe({ next: (s) => { if (s.length) this.services.set(s); this.loading.set(false); }, error: () => this.loading.set(false) });
   }

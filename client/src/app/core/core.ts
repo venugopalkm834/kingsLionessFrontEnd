@@ -58,16 +58,38 @@ export class VendorAuth {
   logout() { write('kl_vendor_token', null); write('kl_vendor', null); this.me.set(null); this.router.navigate(['/vendor-portal']); }
 }
 
+/** Partners (service providers) have their own sign in and token. They register, wait for the admin, then list their businesses. */
+export interface PartnerMe { id: string; partnerId: string; name: string; businessName: string; mobile: string; email: string; address: string; city: string; pincode: string; status: 'pending' | 'active' | 'blocked'; }
+@Injectable({ providedIn: 'root' })
+export class PartnerAuth {
+  private api = inject(Api); private router = inject(Router);
+  me = signal<PartnerMe | null>((() => { try { return JSON.parse(read('kl_partner') || 'null'); } catch { return null; } })());
+  get token() { return read('kl_partner_token'); }
+  private save = (r: { token: string; partner: PartnerMe }) => { write('kl_partner_token', r.token); write('kl_partner', JSON.stringify(r.partner)); this.me.set(r.partner); };
+  private keep = (p: PartnerMe) => { write('kl_partner', JSON.stringify(p)); this.me.set(p); };
+  login(mobile: string, password: string) { return this.api.post<{ token: string; partner: PartnerMe }>('/partner/login', { mobile, password }).pipe(tap(this.save)); }
+  register(b: any) { return this.api.post<{ message: string; partnerId: string }>('/partner/register', b); }
+  refresh() { return this.api.get<PartnerMe>('/partner/me').pipe(tap(this.keep)); }
+  update(b: any) { return this.api.put<PartnerMe>('/partner/me', b).pipe(tap(this.keep)); }
+  logout() { write('kl_partner_token', null); write('kl_partner', null); this.me.set(null); this.router.navigate(['/partner-portal']); }
+}
+
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
-  const auth = inject(Auth); const vauth = inject(VendorAuth);
+  const auth = inject(Auth); const vauth = inject(VendorAuth); const pauth = inject(PartnerAuth);
   const vendorApi = req.url.startsWith(environment.api + '/vendor/'); // only the vendor portal API uses the vendor token
-  const t = vendorApi ? vauth.token : auth.token;
+  const partnerApi = req.url.startsWith(environment.api + '/partner/'); // only the partner portal API uses the partner token
+  const t = vendorApi ? vauth.token : partnerApi ? pauth.token : auth.token;
   const r = t && req.url.startsWith(environment.api) ? req.clone({ setHeaders: { Authorization: `Bearer ${t}` } }) : req;
   return next(r).pipe(catchError((e) => {
-    if (e.status === 401 && t) { if (vendorApi) { if (!/\/vendor\/(login|register)/.test(req.url)) vauth.logout(); } else if (!req.url.includes('/auth/')) auth.logout(); }
+    if (e.status === 401 && t) {
+      if (vendorApi) { if (!/\/vendor\/(login|register)/.test(req.url)) vauth.logout(); }
+      else if (partnerApi) { if (!/\/partner\/(login|register)/.test(req.url)) pauth.logout(); }
+      else if (!req.url.includes('/auth/')) auth.logout();
+    }
     return throwError(() => e);
   }));
 };
+export const partnerGuard: CanActivateFn = () => (inject(PartnerAuth).me() ? true : inject(Router).parseUrl('/partner-portal'));
 export const vendorGuard: CanActivateFn = () => (inject(VendorAuth).me() ? true : inject(Router).parseUrl('/vendor-portal'));
 export const userGuard: CanActivateFn = (_route, state) => { const a = inject(Auth); const r = inject(Router); return a.me()?.role === 'user' ? true : r.createUrlTree(['/login'], { queryParams: { returnUrl: state.url } }); };
 export const adminGuard: CanActivateFn = () => { const a = inject(Auth); const r = inject(Router); return a.me()?.role === 'admin' ? true : r.parseUrl('/admin/login'); };

@@ -2,15 +2,15 @@ import { Component, inject, signal, HostListener, OnInit, OnDestroy, effect } fr
 import { RouterOutlet, RouterLink, RouterLinkActive, Router, NavigationEnd } from '@angular/router';
 import { LucideAngularModule } from 'lucide-angular';
 import { filter } from 'rxjs';
-import { Api, Auth, VendorAuth, Site, NotifySound, fileUrl } from '../../core/core';
+import { Api, Auth, VendorAuth, PartnerAuth, Site, NotifySound, fileUrl } from '../../core/core';
 
 @Component({ selector: 'app-user-shell', standalone: true, imports: [RouterOutlet, RouterLink, RouterLinkActive, LucideAngularModule], template: `
   <header class="nav" [class.solid]="scrolled()"><div class="container bar">
     <a routerLink="/" class="brand" aria-label="Kings Lioness home"><img class="mk" src="assets/brand/logo-mark.png" alt=""><img class="wm" src="assets/brand/logo-wordmark.png" alt="Kings Lioness"></a>
     <nav class="links" aria-label="Main">
-      @if (isVendor()) { <a routerLink="/vendor-portal/dashboard" routerLinkActive="on">Vendor details</a><a routerLink="/vendor-portal/wallet" routerLinkActive="on">Wallet</a> } @else {
+      @if (isVendor()) { <a routerLink="/vendor-portal/dashboard" routerLinkActive="on">Vendor details</a><a routerLink="/vendor-portal/wallet" routerLinkActive="on">Wallet</a> } @else if (isPartner()) { <a routerLink="/partner-portal/dashboard" routerLinkActive="on">My businesses</a> } @else {
       <a routerLink="/" routerLinkActive="on" [routerLinkActiveOptions]="{exact:true}">Home</a>
-      @if (isUser()) { <a routerLink="/bookings" routerLinkActive="on">Bookings</a><a routerLink="/vendors" routerLinkActive="on">Vendors</a> } @else { <a routerLink="/" fragment="services">Bookings</a><a routerLink="/vendors" routerLinkActive="on">Vendors</a> }<a routerLink="/" fragment="about">About Us</a><a routerLink="/" fragment="contact">Contact</a>
+      @if (isUser()) { <a routerLink="/bookings" routerLinkActive="on">Bookings</a><a routerLink="/vendors" routerLinkActive="on">Vendors</a><a routerLink="/partners" routerLinkActive="on">Partners</a> } @else { <a routerLink="/" fragment="services">Bookings</a><a routerLink="/vendors" routerLinkActive="on">Vendors</a><a routerLink="/partners" routerLinkActive="on">Partners</a> }<a routerLink="/" fragment="about">About Us</a><a routerLink="/" fragment="contact">Contact</a>
       @if (auth.me()?.role === 'user') { <a routerLink="/wallet" routerLinkActive="on">Wallet</a><a routerLink="/history" routerLinkActive="on">History</a><a routerLink="/referrals" routerLinkActive="on">Referrals</a> }
       }
     </nav>
@@ -22,13 +22,14 @@ import { Api, Auth, VendorAuth, Site, NotifySound, fileUrl } from '../../core/co
           @if (menu()) { <div class="dd" (click)="menu.set(false)"><div class="who"><b>{{auth.me()?.name}}</b><span>{{auth.me()?.userId}}</span></div>
             <a routerLink="/profile">Profile</a><a routerLink="/banks">Bank accounts</a><a routerLink="/notifications">Notifications</a><button type="button" (click)="auth.logout()">Logout</button></div> }</div>
       } @else if (isVendor()) { <span class="vname hide-s">{{va.me()?.companyName}}</span><button type="button" class="btn btn-gold btn-sm" (click)="va.logout()">Logout</button>
+      } @else if (isPartner()) { <span class="vname hide-s">{{pa.me()?.businessName || pa.me()?.name}}</span><button type="button" class="btn btn-gold btn-sm" (click)="pa.logout()">Logout</button>
       } @else { <a routerLink="/login" class="btn btn-gold btn-sm lg-btn">Login</a><a routerLink="/register" class="btn btn-sm reg-btn hide-s">Register</a> }
       <button type="button" class="icb burger" (click)="drawer.set(true)" aria-label="Open menu"><lucide-icon name="menu" [size]="20"/></button>
     </div></div></header>
 
   @if (drawer()) { <div class="scrim" (click)="drawer.set(false)"></div>
     <aside class="drawer-nav" (click)="drawer.set(false)"><div class="row between"><img src="assets/brand/logo-wordmark.png" alt="Kings Lioness" style="height:34px;width:auto"><button type="button" class="icb" aria-label="Close menu"><lucide-icon name="x" [size]="20"/></button></div>
-      <nav>@if (isVendor()) { <a routerLink="/vendor-portal/dashboard">Vendor details</a><a routerLink="/vendor-portal/wallet">Wallet</a><hr><button type="button" (click)="va.logout()">Logout</button> } @else { <a routerLink="/">Home</a>@if (isUser()) { <a routerLink="/bookings">Bookings</a><a routerLink="/vendors">Vendors</a> } @else { <a routerLink="/" fragment="services">Bookings</a><a routerLink="/vendors">Vendors</a> }<a routerLink="/" fragment="about">About Us</a><a routerLink="/" fragment="contact">Contact</a>
+      <nav>@if (isVendor()) { <a routerLink="/vendor-portal/dashboard">Vendor details</a><a routerLink="/vendor-portal/wallet">Wallet</a><hr><button type="button" (click)="va.logout()">Logout</button> } @else if (isPartner()) { <a routerLink="/partner-portal/dashboard">My businesses</a><hr><button type="button" (click)="pa.logout()">Logout</button> } @else { <a routerLink="/">Home</a>@if (isUser()) { <a routerLink="/bookings">Bookings</a><a routerLink="/vendors">Vendors</a><a routerLink="/partners">Partners</a> } @else { <a routerLink="/" fragment="services">Bookings</a><a routerLink="/vendors">Vendors</a><a routerLink="/partners">Partners</a> }<a routerLink="/" fragment="about">About Us</a><a routerLink="/" fragment="contact">Contact</a>
         @if (auth.me()?.role === 'user') { <hr><a routerLink="/wallet">Wallet</a><a routerLink="/history">History</a><a routerLink="/referrals">Referrals</a><a routerLink="/profile">Profile</a><a routerLink="/notifications">Notifications</a><button type="button" (click)="auth.logout()">Logout</button> }
         @else { <hr><a routerLink="/login">Login</a><a routerLink="/register" class="cta">Create account</a> } }</nav>
       <a class="wa-big" [href]="site.waLink()" target="_blank" rel="noopener"><lucide-icon name="phone" [size]="18"/> Chat with us on WhatsApp</a></aside> }
@@ -39,7 +40,7 @@ import { Api, Auth, VendorAuth, Site, NotifySound, fileUrl } from '../../core/co
     <div><img src="assets/brand/logo-full.png" alt="Kings Lioness" class="flogo"><p>Trusted services and a simple wallet, in one place.</p></div>
     <div><h4>Contact</h4><a [href]="site.waLink()" target="_blank" rel="noopener"><lucide-icon name="phone" [size]="14"/> {{site.contact().phone}}</a>
       <span><lucide-icon name="mail" [size]="14"/> {{site.contact().email}}</span><span><lucide-icon name="map-pin" [size]="14"/> {{site.contact().address}}</span></div>
-    <div><h4>Explore</h4><a routerLink="/" fragment="services">Bookings</a><a routerLink="/vendors">Vendors</a><a routerLink="/" fragment="about">About Us</a><a routerLink="/login">Login</a><a routerLink="/register">Register</a></div>
+    <div><h4>Explore</h4><a routerLink="/" fragment="services">Bookings</a><a routerLink="/vendors">Vendors</a><a routerLink="/partners">Partners</a><a routerLink="/" fragment="about">About Us</a><a routerLink="/login">Login</a><a routerLink="/register">Register</a></div>
     <div><h4>Wallet notice</h4><p class="fine">Wallet returns and referral rewards, where offered, are program benefits under published terms and are not guaranteed. Principal may be locked for a period set by the administrator.</p></div></div>
     <div class="container copy">© {{year}} Kings Lioness. All rights reserved.</div></footer>
 
@@ -85,9 +86,10 @@ import { Api, Auth, VendorAuth, Site, NotifySound, fileUrl } from '../../core/co
     .bottom .mid span{width:46px;height:46px;border-radius:50%;background:var(--gold);color:#1A1405;display:grid;place-items:center;margin-top:-22px;border:4px solid var(--ink);box-shadow:0 6px 16px -4px rgba(212,165,58,.6)}.bottom .mid{color:var(--gold-2)}}
   @media(max-width:360px){.wm{display:none}}`] })
 export class UserShell implements OnInit, OnDestroy {
-  auth = inject(Auth); va = inject(VendorAuth); site = inject(Site); private api = inject(Api); private router = inject(Router); fileUrl = fileUrl;
+  auth = inject(Auth); va = inject(VendorAuth); pa = inject(PartnerAuth); site = inject(Site); private api = inject(Api); private router = inject(Router); fileUrl = fileUrl;
   snd = inject(NotifySound); private timer: any; ngOnDestroy() { clearInterval(this.timer); }
   isVendor() { return !!this.va.me() && this.auth.me()?.role !== 'user'; }
+  isPartner() { return !!this.pa.me() && this.auth.me()?.role !== 'user' && !this.va.me(); }
   isUser() { return this.auth.me()?.role === 'user'; }
   scrolled = signal(false); menu = signal(false); drawer = signal(false); unread = signal(0); year = new Date().getFullYear();
   constructor() { effect(() => { if (this.auth.me()?.role === 'user') this.loadUnread(); else { this.unread.set(0); this.snd.reset(); } }, { allowSignalWrites: true }); }
