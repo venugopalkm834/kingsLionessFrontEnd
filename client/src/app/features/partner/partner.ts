@@ -1,8 +1,10 @@
-import { Component, inject, signal, OnInit } from '@angular/core';
-import { Router, ActivatedRoute } from '@angular/router';
+import { Component, inject, signal, OnInit, OnDestroy } from '@angular/core';
+import { Router, ActivatedRoute, RouterLink } from '@angular/router';
 import { COMMON } from '../../shared/common';
 import { Confirm } from '../../shared/ui';
-import { Api, ToastService, PartnerAuth, fileUrl } from '../../core/core';
+import { Api, ToastService, PartnerAuth, fileUrl, inr, toPaise } from '../../core/core';
+import { LocationPickerComponent } from '../../shared/location-picker';
+import { PartnerOrdersSection, PartnerProductsSection } from './store';
 
 const MOBILE = /^[6-9]\d{9}$/;
 const PASSWORD = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/;
@@ -76,21 +78,55 @@ export class PartnerPortalPage implements OnInit {
 }
 
 /* ============ PARTNER DASHBOARD: totals, my businesses (add / edit / photos / on-off), my details, password ============ */
-const blank = () => ({ id: '', kind: 'service', catSel: 'Home Appliances', catOther: '', name: '', description: '', offeringsText: '', address: '', city: '', pincode: '', contactMobile: '', whatsapp: '', email: '', website: '', hours: '', priceInfo: '', establishedYear: '' as any, teamSize: '' as any, status: 'active', images: [] as string[] });
+const blank = () => ({ id: '', kind: 'service', catSel: 'Home Appliances', catOther: '', name: '', description: '', offeringsText: '', address: '', city: '', pincode: '', contactMobile: '', whatsapp: '', email: '', website: '', hours: '', priceInfo: '', establishedYear: '' as any, teamSize: '' as any, status: 'active', images: [] as string[], location: null as { lat: number; lng: number } | null });
 
-@Component({ standalone: true, imports: COMMON, template: `
+@Component({ standalone: true, imports: [...COMMON, RouterLink, LocationPickerComponent, PartnerProductsSection, PartnerOrdersSection], template: `
   <section class="container pd">
     <div class="row between wrap"><div><span class="eyebrow">Partner dashboard</span><h1 style="margin:4px 0 2px">{{me()?.businessName || me()?.name}}</h1><p class="muted sm" style="margin:0">Partner ID <b class="mono">{{me()?.partnerId}}</b> · {{me()?.name}} · {{me()?.mobile}}</p></div>
-      <button type="button" class="btn btn-gold" (click)="openNew()"><lucide-icon name="plus" [size]="16"/> Add business</button></div>
+      <div class="row wrap" style="gap:8px"><a class="btn btn-primary" routerLink="/partner-portal/wallet"><lucide-icon name="wallet" [size]="16"/> Wallet {{money(sum()?.wallet?.balance)}}</a><button type="button" class="btn btn-gold" (click)="openNew()"><lucide-icon name="plus" [size]="16"/> Add business</button></div></div>
 
     <div class="stats">
       <div class="stat"><b>{{sum()?.total || 0}}</b><span>Total businesses</span></div>
       <div class="stat"><b>{{sum()?.active || 0}}</b><span>Live for customers</span></div>
       <div class="stat"><b>{{sum()?.inactive || 0}}</b><span>Switched off</span></div>
       <div class="stat"><b>{{sum()?.enterprises || 0}} / {{sum()?.services || 0}}</b><span>Enterprise / Service</span></div>
-      <div class="stat"><b>{{sum()?.photos || 0}}</b><span>Photos</span></div></div>
+      <div class="stat"><b>{{sum()?.photos || 0}}</b><span>Photos</span></div>
+      <div class="stat"><b>{{sum()?.bookings?.total || 0}}</b><span>Bookings</span></div>
+      <div class="stat"><b>{{sum()?.bookings?.pending || 0}}</b><span>New (pending)</span></div>
+      <div class="stat"><b>{{money(sum()?.bookings?.value)}}</b><span>Completed job value</span></div>
+      <div class="stat"><b>{{money(sum()?.wallet?.balance)}}</b><span>Wallet balance</span></div>
+      <div class="stat"><b>{{sum()?.products || 0}}</b><span>Products</span></div>
+      <div class="stat"><b>{{sum()?.orders?.total || 0}}</b><span>Product orders</span></div>
+      <div class="stat"><b>{{sum()?.orders?.new || 0}}</b><span>New orders</span></div></div>
     @if (sum()?.categories?.length) { <div class="chips">@for (c of sum().categories; track c.name) { <span class="chip">{{c.name}} · {{c.count}}</span> }</div> }
     @if (sum()?.hidden) { <div class="note warn"><lucide-icon name="info" [size]="18"/><div>{{sum().hidden}} of your listing(s) are hidden by the admin and not shown to customers. Contact support if you think this is a mistake.</div></div> }
+
+    <h2 class="h2" id="bookings">Customer bookings</h2>
+    <div class="chips fl">@for (f of bfilters; track f.v) { <button type="button" class="chip btn-chip" [class.on]="bfilter() === f.v" (click)="bfilter.set(f.v)">{{f.t}}</button> }</div>
+    @if (!shownBookings().length) { <div class="card"><app-empty title="No bookings here" text="When a customer books one of your businesses it appears here, and they are notified when you confirm it."/></div> }
+    @else { <div class="grid g2">@for (k of shownBookings(); track k.id) {
+      <article class="card bz">
+        <div class="row between wrap"><b class="mono">{{k.bookingId}}</b><span class="pill" [class.off]="k.status === 'pending' || k.status === 'cancelled'">{{label(k.status)}}</span></div>
+        <p style="margin:0"><b>{{k.businessName}}</b> · {{k.quantity}} unit(s)</p>
+        <p class="sm" style="margin:0">{{k.customerName}} · <a class="mono" [href]="'tel:+91' + k.mobile">{{k.mobile}}</a></p>
+        <p class="sm" style="margin:0">{{k.address}}</p>
+        <p class="sm muted" style="margin:0">For {{k.preferredDate | date:'mediumDate'}} · booked {{k.createdAt | date:'medium'}}</p>
+        @if (k.description) { <p class="sm" style="margin:0">{{k.description}}</p> }
+        @if (k.amount) { <p class="sm" style="margin:0"><b>Amount:</b> {{money(k.amount)}}</p> }
+        @if (k.paidAmount) { <p class="sm" style="margin:0"><b>Paid by customer:</b> {{money(k.paidAmount)}}</p> }
+        @if (k.remarks) { <p class="sm muted" style="margin:0">Your note: {{k.remarks}}</p> }
+        @if (k.next.length) {
+          <div class="field" style="margin:4px 0 0"><input [(ngModel)]="bnote[k.id]" placeholder="Note for the customer (needed to decline)" maxlength="500"></div>
+          @if (k.next.includes('completed')) { <div class="field" style="margin:0"><input type="number" min="0" inputmode="decimal" [(ngModel)]="bamt[k.id]" placeholder="Amount charged in ₹ (optional)"></div> }
+          <div class="row wrap" style="gap:8px">
+            @if (k.next.includes('confirmed')) { <button type="button" class="btn btn-primary btn-sm" (click)="act(k, 'confirmed')">Accept</button> }
+            @if (k.next.includes('in_progress')) { <button type="button" class="btn btn-primary btn-sm" (click)="act(k, 'in_progress')">Start work</button> }
+            @if (k.next.includes('completed')) { <button type="button" class="btn btn-gold btn-sm" (click)="act(k, 'completed')">Mark completed</button> }
+            @if (k.next.includes('cancelled')) { <button type="button" class="btn btn-danger btn-sm" (click)="act(k, 'cancelled')">{{k.status === 'pending' ? 'Decline' : 'Cancel'}}</button> }</div> }
+      </article> }</div> }
+
+    <app-partner-orders (changed)="reload()"/>
+    <app-partner-products (changed)="reload()"/>
 
     <h2 class="h2">My businesses</h2>
     @if (loading()) { <app-skeleton [n]="2" [h]="110"/> }
@@ -131,7 +167,9 @@ const blank = () => ({ id: '', kind: 'service', catSel: 'Home Appliances', catOt
       <div class="field"><label for="b-o">What you offer <span class="muted">(separate with commas)</span></label><input id="b-o" placeholder="Washing machine repair, AC service, Refrigerator repair" [(ngModel)]="x.offeringsText"></div>
       <div class="field"><label for="b-a">Address</label><textarea id="b-a" style="min-height:60px" [(ngModel)]="x.address"></textarea></div>
       <div class="grid g2"><div class="field"><label for="b-ci">City / area</label><input id="b-ci" [(ngModel)]="x.city"></div><div class="field"><label for="b-pc">Pincode</label><input id="b-pc" inputmode="numeric" maxlength="6" [(ngModel)]="x.pincode" (ngModelChange)="x.pincode = digits6(x.pincode)"></div></div>
-      <div class="grid g2"><div class="field"><label for="b-m">Contact mobile</label><input id="b-m" type="tel" inputmode="numeric" maxlength="10" [(ngModel)]="x.contactMobile" (ngModelChange)="x.contactMobile = digits(x.contactMobile)"></div>
+      <h4 style="margin:14px 0 4px">Location on the map</h4><p class="muted sm mb">Customers use this pin for directions. Use your current location, paste it from Google Maps, or tap and drag the pin.</p>
+      <app-location-picker [(value)]="x.location" [addressParts]="[x.address, x.city, x.pincode]" resolveUrl="/partner/resolve-map-link"/>
+      <div class="grid g2" style="margin-top:12px"><div class="field"><label for="b-m">Contact mobile</label><input id="b-m" type="tel" inputmode="numeric" maxlength="10" [(ngModel)]="x.contactMobile" (ngModelChange)="x.contactMobile = digits(x.contactMobile)"></div>
         <div class="field"><label for="b-w">WhatsApp number <span class="muted">(optional)</span></label><input id="b-w" type="tel" inputmode="numeric" maxlength="10" [(ngModel)]="x.whatsapp" (ngModelChange)="x.whatsapp = digits(x.whatsapp)"></div></div>
       <div class="grid g2"><div class="field"><label for="b-e">Email <span class="muted">(optional)</span></label><input id="b-e" type="email" [(ngModel)]="x.email"></div>
         <div class="field"><label for="b-wb">Website <span class="muted">(optional)</span></label><input id="b-wb" placeholder="https://" [(ngModel)]="x.website"></div></div>
@@ -151,26 +189,33 @@ const blank = () => ({ id: '', kind: 'service', catSel: 'Home Appliances', catOt
   </app-modal>`,
   styles: [`.pd{padding:28px 0 90px;display:grid;gap:16px;max-width:980px}.eyebrow{color:var(--gold-deep);font-weight:700;font-size:.85rem}.h2{margin:8px 0 0}
   .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}.stat{background:#fff;border:1px solid var(--border);border-radius:16px;padding:14px;display:grid;gap:2px}.stat b{font-size:1.5rem}.stat span{color:var(--muted);font-size:.82rem}
-  .chips{display:flex;flex-wrap:wrap;gap:8px}.chip{background:var(--bg);border:1px solid var(--border);padding:5px 11px;border-radius:99px;font-size:.82rem;font-weight:600}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}.btn-chip{cursor:pointer;font:inherit;font-weight:600;font-size:.82rem}.btn-chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}.chip{background:var(--bg);border:1px solid var(--border);padding:5px 11px;border-radius:99px;font-size:.82rem;font-weight:600}
   .bz{padding:16px 18px;display:grid;gap:6px}.cover{width:100%;height:130px;object-fit:cover;border-radius:12px}
   .pill{background:#E8F7EE;color:#14532D;border:1px solid #A8DDBC;border-radius:99px;padding:3px 10px;font-size:.78rem;font-weight:700}.pill.off{background:#FFF6E0;color:#6B4E00;border-color:#F1D48A}
   .sec{padding:20px}.note{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:14px;font-size:.92rem}.note.warn{background:#FFF6E0;border:1px solid #F1D48A;color:#6B4E00}
   .pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:10px}.pt{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;border:1px solid var(--border)}.pt img{width:100%;height:100%;object-fit:cover}.pt .x{position:absolute;top:4px;right:4px;background:#fff}
   .padd{aspect-ratio:1;border:2px dashed var(--border);border-radius:12px;display:grid;place-content:center;justify-items:center;gap:4px;color:var(--muted);cursor:pointer;font-weight:700;font-size:.8rem}.padd:hover{border-color:var(--gold)}.padd.busy{opacity:.6;pointer-events:none}`] })
-export class PartnerDashboardPage implements OnInit {
+export class PartnerDashboardPage implements OnInit, OnDestroy {
+  private timer: any;
+  ngOnDestroy() { clearInterval(this.timer); }
   private api = inject(Api); private toast = inject(ToastService); private pa = inject(PartnerAuth); private confirm = inject(Confirm);
   me = this.pa.me; file = fileUrl; items = signal<any[]>([]); sum = signal<any>(null); cats = signal<string[]>(['Home Appliances', 'Other']); loading = signal(true);
   busy = signal(false); pwBusy = signal(false); imgBusy = signal(false); f = signal<any>(null);
+  bookings = signal<any[]>([]); bfilter = signal(''); bnote: Record<string, string> = {}; bamt: Record<string, any> = {}; money = inr;
+  bfilters = [{ v: '', t: 'All' }, { v: 'pending', t: 'New' }, { v: 'confirmed', t: 'Accepted' }, { v: 'in_progress', t: 'In progress' }, { v: 'completed', t: 'Completed' }, { v: 'cancelled', t: 'Declined / cancelled' }];
+  shownBookings = () => this.bookings().filter((b) => !this.bfilter() || b.status === this.bfilter());
+  label(s: string) { return ({ pending: 'New', confirmed: 'Accepted', in_progress: 'In progress', completed: 'Completed', cancelled: 'Declined / cancelled' } as any)[s] || s; }
   p: any = { name: '', businessName: '', email: '', address: '', city: '', pincode: '' }; pw = { current: '', password: '' };
   ngOnInit() {
     this.api.get<string[]>('/partner/categories').subscribe({ next: (c) => this.cats.set(c), error: () => {} });
     this.pa.refresh().subscribe({ next: (m) => this.fillProfile(m), error: (e) => this.toast.err(e) }); const cur = this.pa.me(); if (cur) this.fillProfile(cur);
-    this.reload();
+    this.reload(); this.timer = setInterval(() => this.reload(), 60000);
   }
   private fillProfile(m: any) { this.p = { name: m.name, businessName: m.businessName, email: m.email, address: m.address, city: m.city, pincode: m.pincode }; }
   reload() {
     this.api.get<any[]>('/partner/businesses').subscribe({ next: (r) => { this.items.set(r); this.loading.set(false); }, error: (e) => { this.loading.set(false); this.toast.err(e); } });
     this.api.get<any>('/partner/summary').subscribe({ next: (s) => this.sum.set(s), error: () => {} });
+    this.api.get<any[]>('/partner/bookings').subscribe({ next: (r) => this.bookings.set(r), error: () => {} });
   }
   digits(v: string) { return (v || '').replace(/\D/g, '').slice(0, 10); }
   digits6(v: string) { return (v || '').replace(/\D/g, '').slice(0, 6); }
@@ -178,14 +223,14 @@ export class PartnerDashboardPage implements OnInit {
   openEdit(b: any) {
     const known = this.cats().includes(b.category) && b.category !== 'Other';
     this.f.set({ id: b.id, kind: b.kind, catSel: known ? b.category : 'Other', catOther: known ? '' : b.category, name: b.name, description: b.description, offeringsText: (b.offerings || []).join(', '), address: b.address, city: b.city, pincode: b.pincode,
-      contactMobile: b.contactMobile, whatsapp: b.whatsapp, email: b.email, website: b.website, hours: b.hours, priceInfo: b.priceInfo, establishedYear: b.establishedYear || '', teamSize: b.teamSize || '', status: b.status, images: [...(b.images || [])] });
+      contactMobile: b.contactMobile, whatsapp: b.whatsapp, email: b.email, website: b.website, hours: b.hours, priceInfo: b.priceInfo, establishedYear: b.establishedYear || '', teamSize: b.teamSize || '', status: b.status, images: [...(b.images || [])], location: b.location ? { ...b.location } : null });
   }
   closeForm() { this.f.set(null); }
   private body(x: any) {
     return { name: x.name.trim(), kind: x.kind, category: (x.catSel === 'Other' ? x.catOther : x.catSel).trim(), description: (x.description || '').trim(),
       offerings: (x.offeringsText || '').split(',').map((s: string) => s.trim()).filter(Boolean), address: (x.address || '').trim(), city: (x.city || '').trim(), pincode: x.pincode || '',
       contactMobile: x.contactMobile, whatsapp: x.whatsapp || '', email: (x.email || '').trim(), website: (x.website || '').trim(), hours: (x.hours || '').trim(), priceInfo: (x.priceInfo || '').trim(),
-      establishedYear: x.establishedYear === '' || x.establishedYear == null ? null : Number(x.establishedYear), teamSize: x.teamSize === '' || x.teamSize == null ? null : Number(x.teamSize), status: x.status };
+      establishedYear: x.establishedYear === '' || x.establishedYear == null ? null : Number(x.establishedYear), teamSize: x.teamSize === '' || x.teamSize == null ? null : Number(x.teamSize), status: x.status, location: x.location || null };
   }
   save(x: any) {
     if (x.name.trim().length < 2) return this.toast.err('Enter the business or service name');
@@ -203,6 +248,12 @@ export class PartnerDashboardPage implements OnInit {
       if (x.id) { this.toast.ok('Business saved'); this.closeForm(); }
       else { this.toast.ok('Business added. You can add photos now.'); this.openEdit(b); }
     }, error: (e) => { this.busy.set(false); this.toast.err(e); } });
+  }
+  act(k: any, status: string) {
+    const note = (this.bnote[k.id] || '').trim(); if (status === 'cancelled' && !note) return this.toast.err('Write the reason for declining or cancelling');
+    const body: any = { status }; if (note) body.remarks = note;
+    if (status === 'completed' && this.bamt[k.id] !== undefined && this.bamt[k.id] !== null && this.bamt[k.id] !== '') { const a = Number(this.bamt[k.id]); if (!(a >= 0)) return this.toast.err('Enter a valid amount'); body.amount = toPaise(a); }
+    this.api.patch<any>('/partner/bookings/' + k.id, body).subscribe({ next: () => { this.toast.ok('Booking updated and the customer is notified'); delete this.bnote[k.id]; delete this.bamt[k.id]; this.reload(); }, error: (e) => this.toast.err(e) });
   }
   toggle(b: any) {
     this.api.put<any>('/partner/businesses/' + b.id, { ...this.bodyFrom(b), status: b.status === 'active' ? 'inactive' : 'active' }).subscribe({ next: () => { this.toast.ok('Updated'); this.reload(); }, error: (e) => this.toast.err(e) });

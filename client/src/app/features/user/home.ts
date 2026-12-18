@@ -4,6 +4,8 @@ import { Router } from '@angular/router';
 import { Api, Auth, Site, ToastService, fileUrl } from '../../core/core';
 import { WaIconComponent } from '../../shared/wa-icon';
 import { COMMON, showErr } from '../../shared/common';
+import { PartnerBookComponent } from '../../shared/partner-book';
+import { PartnerPayComponent, PartnerShopComponent } from '../../shared/partner-shop';
 
 const TAGS: Record<string, string> = { 'home-appliances': 'Repair · Install', logistics: 'Move · Deliver', 'manpower-supply': 'Hire · Staff', 'civil-works': 'Build · Renovate', trading: 'Source · Supply', others: 'Anything else' };
 // Shown when the API has no services yet (before `npm run seed`) or is unreachable, so the page is never empty.
@@ -16,7 +18,7 @@ const DEFAULT_SERVICES = [
   { _id: 'd6', slug: 'others', name: 'Others', description: 'Tell us what you need and we will find the right professional.', items: [], allowCustom: true },
 ].map((d) => ({ ...d, image: `assets/services/${d.slug}.svg`, fallback: true }));
 
-@Component({ standalone: true, imports: [...COMMON, WaIconComponent], template: `
+@Component({ standalone: true, imports: [...COMMON, WaIconComponent, PartnerBookComponent, PartnerShopComponent, PartnerPayComponent], template: `
   @if (banners().length) {
     <section class="banners" aria-label="Offers and announcements"><div class="container"><div class="bwrap">
       @for (b of banners(); track b._id; let i = $index) {
@@ -43,14 +45,21 @@ const DEFAULT_SERVICES = [
             @if (b.description) { <p class="pdesc">{{b.description}}</p> }
             @if (b.offerings?.length) { <div class="ptags">@for (o of b.offerings.slice(0, 3); track o) { <span>{{o}}</span> }</div> }
             @if (b.hours || b.priceInfo) { <p class="psub">{{b.hours}}{{b.hours && b.priceInfo ? ' · ' : ''}}{{b.priceInfo}}</p> }
+            <div class="p3">
+              <button type="button" class="btn btn-gold btn-sm" (click)="shopPartner(b)"><lucide-icon name="shopping-cart" [size]="14"/> Sales</button>
+              <button type="button" class="btn btn-primary btn-sm" (click)="bookPartner(b)"><lucide-icon name="calendar" [size]="14"/> Booking</button>
+              <button type="button" class="btn btn-ghost btn-sm" (click)="payPartner(b)"><lucide-icon name="wallet" [size]="14"/> Pay partner</button></div>
             <div class="pacts">
-              <a class="btn btn-gold btn-sm" [href]="'tel:+91' + b.contactMobile">Call</a>
+              <a class="btn btn-ghost btn-sm" [href]="'tel:+91' + b.contactMobile">Call</a>
               @if (b.whatsapp) { <a class="btn btn-ghost btn-sm" [href]="'https://wa.me/91' + b.whatsapp" target="_blank" rel="noopener">WhatsApp</a> }
               @if (b.website) { <a class="btn btn-ghost btn-sm" [href]="b.website" target="_blank" rel="noopener noreferrer">Website</a> }
               <a class="btn btn-ghost btn-sm" [href]="pdir(b)" target="_blank" rel="noopener">Directions</a></div>
           </div>
         </article> }</div>
     </div></section> }
+  <app-partner-book [biz]="pbook()" (closed)="pbook.set(null)"/>
+  <app-partner-shop [biz]="pshop()" (closed)="pshop.set(null)"/>
+  <app-partner-pay [biz]="ppay()" (closed)="ppay.set(null)"/>
 
   <section id="services" class="sec container">
     <div class="head"><h2>Pick a service.<br>We handle the rest.</h2><p class="muted">Each category comes with verified professionals, a unique booking ID and live status from request to completion.</p></div>
@@ -102,7 +111,7 @@ const DEFAULT_SERVICES = [
         <button class="btn btn-primary btn-block" [disabled]="busy()">{{busy() ? 'Submitting…' : 'Submit booking'}}</button>
       </form> }
   </app-modal>`,
-  styles: [`.pstrip{padding:26px 0 6px}.phead{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:14px}.phead h2{margin:0}.phead p{margin:2px 0 0}.pgrid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.pcard{padding:0;overflow:hidden;display:flex;flex-direction:column}.pimg{width:100%;height:150px;object-fit:cover}.pbody{padding:14px 16px 16px;display:grid;gap:6px;align-content:start;flex:1}.pbody h3{margin:0;font-size:1.05rem}.pbody p{margin:0}.psub{color:var(--muted);font-size:.84rem}.pline{display:flex;gap:6px;align-items:flex-start;font-size:.9rem}.pdesc{font-size:.9rem;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.ptags{display:flex;flex-wrap:wrap;gap:6px}.ptags span{background:var(--bg);border:1px solid var(--border);padding:2px 9px;border-radius:99px;font-size:.76rem}.pacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}@media(max-width:980px){.pgrid3{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:620px){.pgrid3{grid-template-columns:1fr}}.btn-wa{background:#25D366;color:#fff;border:0;display:inline-flex;align-items:center;justify-content:center;gap:6px}.btn-wa:hover{background:#1EBE5B}
+  styles: [`.pstrip{padding:26px 0 6px}.phead{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:14px}.phead h2{margin:0}.phead p{margin:2px 0 0}.pgrid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.pcard{padding:0;overflow:hidden;display:flex;flex-direction:column}.pimg{width:100%;height:150px;object-fit:cover}.pbody{padding:14px 16px 16px;display:grid;gap:6px;align-content:start;flex:1}.pbody h3{margin:0;font-size:1.05rem}.pbody p{margin:0}.psub{color:var(--muted);font-size:.84rem}.pline{display:flex;gap:6px;align-items:flex-start;font-size:.9rem}.pdesc{font-size:.9rem;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.ptags{display:flex;flex-wrap:wrap;gap:6px}.ptags span{background:var(--bg);border:1px solid var(--border);padding:2px 9px;border-radius:99px;font-size:.76rem}.p3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}.p3 .btn{padding-left:6px;padding-right:6px;white-space:nowrap}.pacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}@media(max-width:980px){.pgrid3{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:620px){.pgrid3{grid-template-columns:1fr}}.btn-wa{background:#25D366;color:#fff;border:0;display:inline-flex;align-items:center;justify-content:center;gap:6px}.btn-wa:hover{background:#1EBE5B}
   .banners{background:var(--ink);padding:14px 0;border-bottom:3px solid var(--gold)}.bwrap{position:relative;border-radius:20px;overflow:hidden;aspect-ratio:16/6;background:#111}
   .slide{position:absolute;inset:0;opacity:0;transition:opacity .6s var(--ease);pointer-events:none}.slide.on{opacity:1;pointer-events:auto}.slide a,.slide img{display:block;width:100%;height:100%}.slide img{object-fit:cover}
   .cap{position:absolute;left:0;right:0;bottom:0;padding:34px 22px 16px;background:linear-gradient(transparent,rgba(0,0,0,.72));color:#fff;display:grid;gap:2px}.cap b{font:800 clamp(1.05rem,2.6vw,1.8rem) var(--display)}.cap span{font-size:clamp(.82rem,1.6vw,1rem);color:#EDE9DD}
@@ -144,8 +153,12 @@ export class HomePage implements OnInit, OnDestroy {
   audio: File | null = null; today = new Date().toISOString().slice(0, 10);
   bf = this.fb.nonNullable.group({ mobile: ['', [Validators.required, Validators.pattern(/^[6-9]\d{9}$/)]], serviceName: ['', [Validators.required, Validators.minLength(2)]], description: [''], quantity: [1, [Validators.required, Validators.min(1)]],
     address: ['', [Validators.required, Validators.minLength(5)]], preferredDate: ['', Validators.required], additional: [''] });
-  partners = signal<any[]>([]); ptotal = signal(0);
-  pdir(b: any) { return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([b.name, b.address, b.city, b.pincode].filter(Boolean).join(', ')); }
+  partners = signal<any[]>([]); ptotal = signal(0); pbook = signal<any>(null); pshop = signal<any>(null); ppay = signal<any>(null);
+  pdir(b: any) { return 'https://www.google.com/maps/search/?api=1&query=' + (b.location ? b.location.lat + ',' + b.location.lng : encodeURIComponent([b.name, b.address, b.city, b.pincode].filter(Boolean).join(', '))); }
+  private needUser(why: string) { if (this.auth.me()?.role === 'user') return true; this.toast.err('Please sign in to ' + why); this.router.navigate(['/login'], { queryParams: { returnUrl: '/' } }); return false; }
+  bookPartner(b: any) { if (this.needUser('book')) this.pbook.set(b); }
+  shopPartner(b: any) { if (this.needUser('shop')) this.pshop.set(b); }
+  payPartner(b: any) { if (this.needUser('pay')) this.ppay.set(b); }
   banners = signal<any[]>([]); bi = signal(0); file = fileUrl; private bt: any;
   // a banner whose picture is missing on the server is hidden, instead of showing a broken image
   dropBanner(b: any) { this.banners.update((a) => a.filter((x) => x._id !== b._id)); this.bi.set(0); }

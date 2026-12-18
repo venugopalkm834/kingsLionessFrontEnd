@@ -2,10 +2,13 @@ import { Component, inject, signal, OnInit, OnDestroy } from '@angular/core';
 import { Subject, debounceTime, switchMap, takeUntil, catchError, of } from 'rxjs';
 import { RouterLink } from '@angular/router';
 import { COMMON } from '../../shared/common';
-import { Api, ToastService, PartnerAuth, fileUrl } from '../../core/core';
+import { Router } from '@angular/router';
+import { Api, Auth, ToastService, PartnerAuth, fileUrl } from '../../core/core';
+import { PartnerBookComponent } from '../../shared/partner-book';
+import { PartnerPayComponent, PartnerShopComponent } from '../../shared/partner-shop';
 
 /* ============ PUBLIC: businesses listed by approved partners. Filter by category, search by pincode, area or name. ============ */
-@Component({ standalone: true, imports: [...COMMON, RouterLink], template: `
+@Component({ standalone: true, imports: [...COMMON, RouterLink, PartnerBookComponent, PartnerShopComponent, PartnerPayComponent], template: `
   <section class="container pl">
     <div class="page-head"><div><h2>Partner services</h2><p class="muted">Home appliances, repairs and many more services from approved partners. Search by category, pincode, area or name.</p></div></div>
     <div class="card join"><div><b>Do you run a business or service?</b><p class="muted sm">Register as a partner and list it here after admin approval.</p></div>
@@ -29,12 +32,18 @@ import { Api, ToastService, PartnerAuth, fileUrl } from '../../core/core';
           @if (b.offerings?.length) { <div class="tags">@for (o of b.offerings; track o) { <span class="tag">{{o}}</span> }</div> }
           @if (b.hours || b.priceInfo) { <p class="sm muted" style="margin:0">@if (b.hours) { <span><lucide-icon name="clock" [size]="13"/> {{b.hours}}</span> }@if (b.hours && b.priceInfo) { · }@if (b.priceInfo) { <span>{{b.priceInfo}}</span> }</p> }
           <div class="row wrap acts">
-            <a class="btn btn-gold btn-sm" [href]="'tel:+91' + b.contactMobile"><lucide-icon name="phone" [size]="15"/> Call</a>
+            <button type="button" class="btn btn-gold btn-sm" (click)="shopPartner(b)"><lucide-icon name="shopping-cart" [size]="15"/> Sales</button>
+            <button type="button" class="btn btn-primary btn-sm" (click)="bookPartner(b)"><lucide-icon name="calendar" [size]="15"/> Booking</button>
+            <button type="button" class="btn btn-ghost btn-sm" (click)="payPartner(b)"><lucide-icon name="wallet" [size]="15"/> Pay partner</button>
+            <a class="btn btn-ghost btn-sm" [href]="'tel:+91' + b.contactMobile"><lucide-icon name="phone" [size]="15"/> Call</a>
             @if (b.whatsapp) { <a class="btn btn-ghost btn-sm" [href]="'https://wa.me/91' + b.whatsapp" target="_blank" rel="noopener"><lucide-icon name="message-circle" [size]="15"/> WhatsApp</a> }
             @if (b.website) { <a class="btn btn-ghost btn-sm" [href]="b.website" target="_blank" rel="noopener noreferrer"><lucide-icon name="globe" [size]="15"/> Website</a> }
             <a class="btn btn-ghost btn-sm" [href]="dir(b)" target="_blank" rel="noopener"><lucide-icon name="navigation" [size]="15"/> Directions</a></div>
         </article> }</div> }
   </section>
+  <app-partner-book [biz]="pbook()" (closed)="pbook.set(null)"/>
+  <app-partner-shop [biz]="pshop()" (closed)="pshop.set(null)"/>
+  <app-partner-pay [biz]="ppay()" (closed)="ppay.set(null)"/>
   @if (pic()) { <div class="backdrop" (click)="pic.set('')"><img class="big" [src]="pic()" alt="Photo" (click)="$event.stopPropagation()"></div> }`,
   styles: [`.pl{padding:24px 0 90px;display:grid;gap:16px}.srch{padding:16px 18px}.join{padding:14px 18px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.join p{margin:2px 0 0}
   .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}.bc{padding:16px 18px;display:grid;gap:8px;align-content:start}.bc h3{margin:0}.bc p{margin:0}
@@ -43,7 +52,7 @@ import { Api, ToastService, PartnerAuth, fileUrl } from '../../core/core';
   .tags{display:flex;flex-wrap:wrap;gap:6px}.tag{background:var(--bg);border:1px solid var(--border);padding:3px 9px;border-radius:99px;font-size:.78rem}.acts{gap:8px;margin-top:4px}
   .big{max-width:92vw;max-height:88vh;border-radius:14px}`] })
 export class PartnersPage implements OnInit, OnDestroy {
-  pa = inject(PartnerAuth); private api = inject(Api); private toast = inject(ToastService);
+  pa = inject(PartnerAuth); private api = inject(Api); private toast = inject(ToastService); private auth = inject(Auth); private router = inject(Router); pbook = signal<any>(null); pshop = signal<any>(null); ppay = signal<any>(null);
   q = ''; pin = ''; cat = ''; items = signal<any[]>([]); cats = signal<string[]>([]); loading = signal(true); pic = signal(''); file = fileUrl;
   private search$ = new Subject<void>(); private gone$ = new Subject<void>();
   ngOnInit() {
@@ -54,5 +63,9 @@ export class PartnersPage implements OnInit, OnDestroy {
   ngOnDestroy() { this.gone$.next(); this.gone$.complete(); }
   go() { this.search$.next(); }
   digits(v: string) { return (v || '').replace(/\D/g, '').slice(0, 6); }
-  dir(b: any) { return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([b.name, b.address, b.city, b.pincode].filter(Boolean).join(', ')); }
+  dir(b: any) { return 'https://www.google.com/maps/search/?api=1&query=' + (b.location ? b.location.lat + ',' + b.location.lng : encodeURIComponent([b.name, b.address, b.city, b.pincode].filter(Boolean).join(', '))); }
+  private needUser(why: string) { if (this.auth.me()?.role === 'user') return true; this.toast.err('Please sign in to ' + why); this.router.navigate(['/login'], { queryParams: { returnUrl: '/partners' } }); return false; }
+  bookPartner(b: any) { if (this.needUser('book')) this.pbook.set(b); }
+  shopPartner(b: any) { if (this.needUser('shop')) this.pshop.set(b); }
+  payPartner(b: any) { if (this.needUser('pay')) this.ppay.set(b); }
 }

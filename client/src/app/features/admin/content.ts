@@ -272,13 +272,55 @@ export class AdminVendorWithdrawalsPage implements OnInit {
   reveal(w: any) { this.api.get<any>(`/admin/vendor-withdrawals/${w._id}/reveal`).subscribe({ next: (r) => this.acct.set(r), error: (e) => this.toast.err(e) }); }
 }
 
+/* ============ ADMIN: partner withdrawal requests (approve after paying, or reject and the money returns to the partner wallet) ============ */
+@Component({ standalone: true, imports: COMMON, template: `
+  <div class="page-head"><div><h2>Partner withdrawals</h2><p class="muted">Pay the partner the "Pay" amount to their bank account, then press Approve. Reject returns the money to their wallet.</p></div></div>
+  <div class="card" style="padding:14px 16px;margin-bottom:14px"><div class="field" style="max-width:260px"><label for="pw-s">Status</label><select id="pw-s" [(ngModel)]="status" (ngModelChange)="fetch()"><option value="">All</option><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select></div></div>
+  @if (loading()) { <app-skeleton [n]="3" [h]="110"/> }
+  @else if (!items().length) { <div class="card"><app-empty title="No withdrawal requests" text="Requests from partners will appear here."/></div> }
+  @else { <div class="tbl-wrap card"><table class="stack-m"><thead><tr><th>Date</th><th>Partner</th><th>Amount</th><th>Commission</th><th>Pay</th><th>Bank</th><th>Passbook</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+    @for (w of items(); track w._id) { <tr><td data-l="Date">{{w.createdAt | date:'d MMM y, h:mm a'}}</td><td data-l="Partner">{{w.partner?.businessName || w.partner?.name}}<div class="sm muted">{{w.partner?.partnerId}} · {{w.partner?.mobile}}</div></td>
+      <td data-l="Amount">{{inr(w.amount)}}</td><td data-l="Commission">{{inr(w.commission)}} ({{w.commissionPercent}}%)</td><td data-l="Pay"><b>{{inr(w.net)}}</b></td>
+      <td data-l="Bank">@if (w.bank) { {{w.bank.bankName}} <span class="mono">{{w.bank.masked}}</span><div class="sm muted">{{w.bank.holderName}} · {{w.bank.ifsc}}</div> }</td>
+      <td data-l="Passbook">@if (w.bank?.passbook) { <a [href]="file(w.bank.passbook)" target="_blank" rel="noopener">View</a> } @else { <span class="muted">Not added</span> }</td>
+      <td data-l="Status"><app-badge [v]="w.status"/>@if (w.remarks) { <div class="sm muted">{{w.remarks}}</div> }</td>
+      <td data-l="Actions"><div class="row wrap" style="gap:6px">@if (w.status === 'pending') { <button type="button" class="btn btn-ok btn-sm" (click)="decide(w, 'approved')">Approve</button><button type="button" class="btn btn-danger btn-sm" (click)="decide(w, 'rejected')">Reject</button> }
+        <button type="button" class="btn btn-ghost btn-sm" (click)="reveal(w)">Show account no.</button></div></td></tr> }</tbody></table></div> }
+  <app-modal [open]="!!acct()" title="Bank account" (close)="acct.set(null)">
+    @if (acct(); as a) { <div class="kv"><div><span class="muted">Partner</span> {{a.owner}}</div><div><span class="muted">Holder</span> {{a.holderName}}</div><div><span class="muted">Bank</span> {{a.bankName}} ({{a.type}})</div><div><span class="muted">Account no.</span> <b class="mono">{{a.accountNumber}}</b></div><div><span class="muted">IFSC</span> <b class="mono">{{a.ifsc}}</b></div></div>
+      <p class="hint" style="margin-top:10px">Viewing the full number is recorded in the audit log.</p> }
+  </app-modal>
+  <app-modal [open]="!!rej()" title="Reject withdrawal" (close)="rej.set(null)">
+    <div class="field"><label>Reason (the partner will see this)</label><input [(ngModel)]="why" maxlength="300"></div>
+    <button type="button" class="btn btn-danger btn-block" [disabled]="busy()" (click)="doReject()">Reject and return money</button>
+  </app-modal>`})
+export class AdminPartnerWithdrawalsPage implements OnInit {
+  api = inject(Api); toast = inject(ToastService); confirm = inject(Confirm); inr = inr; file = fileUrl;
+  items = signal<any[]>([]); loading = signal(true); busy = signal(false); acct = signal<any>(null); rej = signal<any>(null); status = 'pending'; why = '';
+  ngOnInit() { this.fetch(); }
+  fetch() { const p: any = { limit: 100 }; if (this.status) p.status = this.status; this.api.get<any>('/admin/partner-withdrawals', p).subscribe({ next: (r) => { this.items.set(r.items || []); this.loading.set(false); }, error: (e) => { this.loading.set(false); this.toast.err(e); } }); }
+  async decide(w: any, status: string) {
+    if (status === 'rejected') { this.why = ''; this.rej.set(w); return; }
+    if (!(await this.confirm.ask('Approve this withdrawal?', `Confirm you have paid ${inr(w.net)} to ${w.partner?.businessName || w.partner?.name}.`, false))) return;
+    this.send(w, 'approved');
+  }
+  doReject() { const w = this.rej(); if (!this.why.trim()) return this.toast.err('Write the reason'); this.send(w, 'rejected', this.why.trim()); }
+  private send(w: any, status: string, remarks?: string) {
+    this.busy.set(true);
+    this.api.patch<any>('/admin/partner-withdrawals/' + w._id, { status, remarks }).subscribe({ next: () => { this.busy.set(false); this.rej.set(null); this.toast.ok(status === 'approved' ? 'Approved' : 'Rejected, money returned'); this.fetch(); }, error: (e) => { this.busy.set(false); this.toast.err(e); } });
+  }
+  reveal(w: any) { this.api.get<any>(`/admin/partner-withdrawals/${w._id}/reveal`).subscribe({ next: (r) => this.acct.set(r), error: (e) => this.toast.err(e) }); }
+}
+
 /* ============ ADMIN: partners. Approve new partners, see every partner's businesses and their totals. ============ */
 @Component({ standalone: true, imports: COMMON, template: `
   <div class="page-head"><div><h2>Partners</h2><p class="muted">Approve new partners and see the businesses each partner has listed.</p></div></div>
   @if (summary(); as s) {
     <div class="pstats">
       <div class="ps"><b>{{s.partners}}</b><span>Partners</span></div><div class="ps"><b>{{s.pending}}</b><span>Waiting for approval</span></div><div class="ps"><b>{{s.approved}}</b><span>Approved</span></div><div class="ps"><b>{{s.blocked}}</b><span>Blocked</span></div>
-      <div class="ps"><b>{{s.businesses}}</b><span>Total businesses</span></div><div class="ps"><b>{{s.activeBusinesses}}</b><span>Live businesses</span></div></div>
+      <div class="ps"><b>{{s.businesses}}</b><span>Total businesses</span></div><div class="ps"><b>{{s.activeBusinesses}}</b><span>Live businesses</span></div>
+      <div class="ps"><b>{{s.bookings || 0}}</b><span>Partner bookings</span></div><div class="ps"><b>{{s.completedBookings || 0}}</b><span>Completed bookings</span></div><div class="ps"><b>{{money(s.bookingValue || 0)}}</b><span>Completed job value</span></div>
+      <div class="ps"><b>{{s.orders || 0}}</b><span>Product orders</span></div><div class="ps"><b>{{money(s.orderValue || 0)}}</b><span>Product sales</span></div><div class="ps"><b>{{s.pendingWithdrawals || 0}}</b><span>Withdrawals waiting</span></div></div>
     @if (s.categories?.length) { <div class="pchips">@for (c of s.categories; track c.name) { <span class="pchip">{{c.name}} · {{c.count}}</span> }</div> } }
   <div class="card" style="padding:14px 16px;margin:14px 0"><div class="grid g2">
     <div class="field"><label for="ap-q">Search</label><input id="ap-q" type="search" placeholder="Partner ID, name, business, mobile, city, pincode" [(ngModel)]="q" (ngModelChange)="load()"></div>
@@ -291,10 +333,14 @@ export class AdminVendorWithdrawalsPage implements OnInit {
       <p class="sm muted" style="margin:0">{{p.name}} · <span class="mono">{{p.mobile}}</span> · <b class="mono">{{p.partnerId}}</b>@if (p.email) { · {{p.email}} }</p>
       <p class="sm" style="margin:0">{{p.address}}{{p.city ? ', ' + p.city : ''}}{{p.pincode ? ' - ' + p.pincode : ''}}</p>
       <p class="sm" style="margin:0">Registered {{p.createdAt | date:'mediumDate'}}</p>
-      <div class="tot"><div><b>{{p.totals.businesses}}</b><span>Businesses</span></div><div><b>{{p.totals.active}}</b><span>Live</span></div><div><b>{{p.totals.inactive}}</b><span>Off</span></div><div><b>{{p.totals.hidden}}</b><span>Hidden</span></div><div><b>{{p.totals.enterprises}}/{{p.totals.services}}</b><span>Ent./Serv.</span></div><div><b>{{p.totals.photos}}</b><span>Photos</span></div></div>
-      @if (p.totals.categories.length) { <div class="pchips">@for (c of p.totals.categories; track c.name) { <span class="pchip">{{c.name}} · {{c.count}}</span> }</div> }
+      <div class="tot"><div><b>{{p.totals?.businesses || 0}}</b><span>Businesses</span></div><div><b>{{p.totals?.active || 0}}</b><span>Live</span></div><div><b>{{p.totals?.inactive || 0}}</b><span>Off</span></div><div><b>{{p.totals?.hidden || 0}}</b><span>Hidden</span></div><div><b>{{p.totals?.enterprises || 0}}/{{p.totals?.services || 0}}</b><span>Ent./Serv.</span></div><div><b>{{p.totals?.photos || 0}}</b><span>Photos</span></div></div>
+      <div class="tot t4"><div><b>{{(p.totals?.bookings?.total || 0)}}</b><span>Bookings</span></div><div><b>{{(p.totals?.bookings?.pending || 0)}}</b><span>New</span></div><div><b>{{(p.totals?.bookings?.completed || 0)}}</b><span>Completed</span></div><div><b>{{money(p.totals?.bookings?.value)}}</b><span>Job value</span></div></div>
+      <div class="tot t4"><div><b>{{p.totals?.products || 0}}</b><span>Products</span></div><div><b>{{p.totals?.orders?.total || 0}}</b><span>Orders</span></div><div><b>{{money(p.totals?.orders?.value)}}</b><span>Sales</span></div><div><b>{{money(p.totals?.wallet?.balance)}}</b><span>Wallet</span></div></div>
+      <div class="tot t4"><div><b>{{money(p.totals?.wallet?.totalReceived)}}</b><span>Received</span></div><div><b>{{money(p.totals?.wallet?.totalWithdrawn)}}</b><span>Withdrawn</span></div><div><b>{{p.commissionPercent ?? 'Default'}}{{p.commissionPercent != null ? '%' : ''}}</b><span>Commission</span></div><div><b>{{p.totals?.orders?.new || 0}}</b><span>New orders</span></div></div>
+      @if (p.totals?.categories?.length) { <div class="pchips">@for (c of (p.totals?.categories || []); track c.name) { <span class="pchip">{{c.name}} · {{c.count}}</span> }</div> }
       <div class="row wrap" style="gap:8px;margin-top:6px">
         <button type="button" class="btn btn-gold btn-sm" (click)="open(p)">View businesses</button>
+        <button type="button" class="btn btn-ghost btn-sm" (click)="openWallet(p)">Wallet</button><button type="button" class="btn btn-ghost btn-sm" (click)="openComm(p)">Commission</button>
         @if (p.status !== 'active') { <button type="button" class="btn btn-primary btn-sm" (click)="set(p, 'active')">{{p.status === 'blocked' ? 'Unblock' : 'Approve'}}</button> }
         @if (p.status !== 'blocked') { <button type="button" class="btn btn-ghost btn-sm" (click)="set(p, 'blocked')">{{p.status === 'pending' ? 'Reject' : 'Block'}}</button> }
         <button type="button" class="btn btn-danger btn-sm" (click)="del(p)">Delete</button></div>
@@ -304,6 +350,7 @@ export class AdminVendorWithdrawalsPage implements OnInit {
     @if (det(); as d) {
       <p class="sm muted mb"><b class="mono">{{d.partner.partnerId}}</b> · {{d.partner.name}} · {{d.partner.mobile}}{{d.partner.email ? ' · ' + d.partner.email : ''}}<br>{{d.partner.address}}{{d.partner.city ? ', ' + d.partner.city : ''}}{{d.partner.pincode ? ' - ' + d.partner.pincode : ''}}</p>
       <div class="tot mb"><div><b>{{d.summary.total}}</b><span>Businesses</span></div><div><b>{{d.summary.active}}</b><span>Live</span></div><div><b>{{d.summary.inactive}}</b><span>Off</span></div><div><b>{{d.summary.hidden}}</b><span>Hidden</span></div><div><b>{{d.summary.enterprises}}/{{d.summary.services}}</b><span>Ent./Serv.</span></div><div><b>{{d.summary.photos}}</b><span>Photos</span></div></div>
+      <div class="tot t4 mb"><div><b>{{(d.summary?.bookings?.total || 0)}}</b><span>Bookings</span></div><div><b>{{(d.summary?.bookings?.pending || 0)}}</b><span>New</span></div><div><b>{{(d.summary?.bookings?.completed || 0)}}</b><span>Completed</span></div><div><b>{{money(d.summary?.bookings?.value)}}</b><span>Job value</span></div></div>
       @if (!d.businesses.length) { <p class="muted">This partner has not added any business yet.</p> }
       @for (b of d.businesses; track b.id) {
         <div class="bd">
@@ -319,15 +366,40 @@ export class AdminVendorWithdrawalsPage implements OnInit {
           <div class="row wrap" style="gap:8px;margin-top:4px">
             @if (!b.hidden) { <input class="grow" style="min-width:160px" placeholder="Reason for hiding (optional)" [(ngModel)]="reasons[b.id]"> <button type="button" class="btn btn-ghost btn-sm" (click)="hide(b, true)">Hide from customers</button> }
             @else { <button type="button" class="btn btn-primary btn-sm" (click)="hide(b, false)">Show again</button> }</div>
-        </div> } }
+        </div> }
+      <h4 style="margin:14px 0 6px">Bookings for this partner</h4>
+      @if (!(d.bookings || []).length) { <p class="muted sm">No bookings yet.</p> }
+      @for (k of (d.bookings || []); track k.id) { <div class="bd"><div class="row between wrap"><b class="mono">{{k.bookingId}}</b><span class="sm muted">{{k.status.replace('_', ' ')}}</span></div><p class="sm" style="margin:0">{{k.businessName}} · {{k.customerName}} · {{k.mobile}}</p><p class="sm muted" style="margin:0">For {{k.preferredDate | date:'mediumDate'}}{{k.amount ? ' · ' + money(k.amount) : ''}}</p></div> }
+      <h4 style="margin:14px 0 6px">Product orders</h4>
+      @if (!(d.orders || []).length) { <p class="muted sm">No product orders yet.</p> }
+      @for (o of (d.orders || []); track o.id) { <div class="bd"><div class="row between wrap"><b class="mono">{{o.orderId}}</b><span class="sm muted">{{o.status}}</span></div><p class="sm" style="margin:0">{{o.customerName}} · {{o.mobile}} · <b>{{money(o.total)}}</b></p><p class="sm muted" style="margin:0">{{o.items}}</p>
+        @if (o.status === 'new' || o.status === 'accepted' || o.status === 'ready') { <div class="row wrap" style="gap:8px"><input class="grow" style="min-width:160px" placeholder="Reason for cancelling" [(ngModel)]="reasons[o.id]"><button type="button" class="btn btn-danger btn-sm" (click)="cancelOrder(o)">Cancel and refund customer</button></div> }</div> }
+      <h4 style="margin:14px 0 6px">Wallet statement</h4>
+      @if (!(d.transactions || []).length) { <p class="muted sm">No wallet activity yet.</p> }
+      @for (t of (d.transactions || []); track t._id) { <div class="row between wrap sm" style="padding:4px 0;border-bottom:1px dashed var(--border)"><span>{{t.createdAt | date:'d MMM, h:mm a'}} · {{t.type}} <span class="muted">{{t.note}}</span></span><b>{{money(t.amount)}}</b></div> } }
+  </app-modal>
+
+  <app-modal [open]="!!wv()" [title]="'Wallet · ' + (wv()?.businessName || wv()?.name || '')" (close)="wv.set(null)">
+    @if (wv(); as v) {
+      <p class="muted sm mb">Balance {{money(v.totals?.wallet?.balance || v.balance || 0)}}. Credit or deduct money. Every change is in the partner statement and the audit log.</p>
+      <div class="field"><label>Action</label><select [(ngModel)]="dir"><option value="credit">Credit (add money)</option><option value="debit">Deduct (take back)</option></select></div>
+      <div class="field"><label>Amount (₹)</label><input type="number" min="1" [(ngModel)]="amt"></div>
+      <div class="field"><label>Reason (shown in the partner statement)</label><input [(ngModel)]="reason" maxlength="300"></div>
+      <button type="button" class="btn btn-primary btn-block" [disabled]="busy()" (click)="saveWallet(v)">{{busy() ? 'Saving…' : dir === 'credit' ? 'Credit wallet' : 'Deduct from wallet'}}</button> }
+  </app-modal>
+  <app-modal [open]="!!cv()" [title]="'Commission · ' + (cv()?.businessName || cv()?.name || '')" (close)="cv.set(null)">
+    @if (cv(); as v) {
+      <p class="muted sm mb">The platform keeps this % of every withdrawal this partner makes. Leave empty to use the default from Settings.</p>
+      <div class="field"><label>Commission (%)</label><input type="number" min="0" max="100" step="0.1" [(ngModel)]="comm" placeholder="Default"></div>
+      <button type="button" class="btn btn-primary btn-block" [disabled]="busy()" (click)="saveComm(v)">Save commission</button> }
   </app-modal>`,
   styles: [`.pstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.ps{background:#fff;border:1px solid var(--border);border-radius:14px;padding:12px 14px;display:grid}.ps b{font-size:1.4rem}.ps span{color:var(--muted);font-size:.8rem}
   .pchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.pchip{background:var(--bg);border:1px solid var(--border);padding:3px 10px;border-radius:99px;font-size:.78rem;font-weight:600}
-  .tot{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-top:4px}.tot div{background:var(--bg);border-radius:10px;padding:8px 6px;text-align:center;display:grid}.tot b{font-size:1.05rem}.tot span{font-size:.68rem;color:var(--muted)}
+  .tot.t4{grid-template-columns:repeat(4,minmax(0,1fr))}.tot{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-top:4px}.tot div{background:var(--bg);border-radius:10px;padding:8px 6px;text-align:center;display:grid}.tot b{font-size:1.05rem}.tot span{font-size:.68rem;color:var(--muted)}
   .bd{border:1px solid var(--border);border-radius:14px;padding:12px;display:grid;gap:5px;margin-bottom:10px}.ph{display:flex;gap:6px;overflow-x:auto}.ph img{height:70px;width:96px;object-fit:cover;border-radius:10px}
   @media(max-width:560px){.tot{grid-template-columns:repeat(3,minmax(0,1fr))}}`] })
 export class AdminPartnersPage implements OnInit {
-  api = inject(Api); toast = inject(ToastService); confirm = inject(Confirm); file = fileUrl;
+  api = inject(Api); toast = inject(ToastService); confirm = inject(Confirm); file = fileUrl; money = inr;
   items = signal<any[]>([]); summary = signal<any>(null); loading = signal(true); det = signal<any>(null); q = ''; status = ''; reasons: Record<string, string> = {}; private t: any;
   ngOnInit() { this.fetch(); }
   load() { clearTimeout(this.t); this.t = setTimeout(() => this.fetch(), 300); }
@@ -340,6 +412,24 @@ export class AdminPartnersPage implements OnInit {
   async del(p: any) {
     if (!(await this.confirm.ask('Delete this partner?', 'The partner and all their businesses and photos are removed permanently.', true))) return;
     this.api.del<any>('/admin/partners/' + p._id).subscribe({ next: () => { this.toast.ok('Partner deleted'); this.fetch(); }, error: (e) => this.toast.err(e) });
+  }
+  busy = signal(false); wv = signal<any>(null); cv = signal<any>(null); dir = 'credit'; amt: number | null = null; reason = ''; comm: number | null = null;
+  openWallet(p: any) { this.dir = 'credit'; this.amt = null; this.reason = ''; this.wv.set(p); }
+  saveWallet(p: any) {
+    const a = toPaise(this.amt); if (!a || a < 1) return this.toast.err('Enter the amount'); if (this.reason.trim().length < 3) return this.toast.err('Write a short reason');
+    this.busy.set(true);
+    this.api.post<any>(`/admin/partners/${p._id}/wallet`, { direction: this.dir, amount: a, reason: this.reason.trim() }).subscribe({ next: () => { this.busy.set(false); this.wv.set(null); this.toast.ok('Partner wallet updated'); this.fetch(); }, error: (e) => { this.busy.set(false); this.toast.err(e); } });
+  }
+  openComm(p: any) { this.comm = p.commissionPercent ?? null; this.cv.set(p); }
+  saveComm(p: any) {
+    const c = this.comm === null || (this.comm as any) === '' ? null : Number(this.comm); if (c !== null && (isNaN(c) || c < 0 || c > 100)) return this.toast.err('Commission must be between 0 and 100');
+    this.busy.set(true);
+    this.api.patch<any>('/admin/partners/' + p._id, { commissionPercent: c }).subscribe({ next: () => { this.busy.set(false); this.cv.set(null); this.toast.ok('Commission saved'); this.fetch(); }, error: (e) => { this.busy.set(false); this.toast.err(e); } });
+  }
+  async cancelOrder(o: any) {
+    const reason = (this.reasons[o.id] || '').trim(); if (reason.length < 3) return this.toast.err('Write the reason for cancelling');
+    if (!(await this.confirm.ask('Cancel this order?', 'The customer is refunded in full from the partner wallet.', true))) return;
+    this.api.post<any>(`/admin/partner-orders/${o.id}/cancel`, { reason }).subscribe({ next: () => { this.toast.ok('Order cancelled and refunded'); const d = this.det(); if (d) this.open(d.partner); this.fetch(); }, error: (e) => this.toast.err(e) });
   }
   hide(b: any, hidden: boolean) {
     this.api.patch<any>('/admin/partner-businesses/' + b.id, { hidden, reason: (this.reasons[b.id] || '').trim() }).subscribe({ next: () => { this.toast.ok(hidden ? 'Hidden from customers' : 'Visible again'); const d = this.det(); if (d) this.open(d.partner); this.fetch(); }, error: (e) => this.toast.err(e) });

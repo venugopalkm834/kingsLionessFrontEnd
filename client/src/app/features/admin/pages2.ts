@@ -46,6 +46,7 @@ const toP = (r: any) => Math.round(Number(r || 0) * 100);
       <div class="preview"><lucide-icon name="info" [size]="16"/> <span>On ₹1,000: {{s.wallet.tds.label}} ₹{{fee(s.wallet.tds)}} + {{s.wallet.service.label}} ₹{{fee(s.wallet.service)}} → user receives <b>₹{{net()}}</b></span></div>
       <div class="grid g2 mt"><div class="field"><label>Minimum withdrawal (₹)</label><input type="number" min="1" [(ngModel)]="minW"></div><div class="field"><label>Minimum deposit (₹)</label><input type="number" min="1" [(ngModel)]="minD"></div></div>
       <div class="grid g2 mt"><div class="field"><label>Vendor commission on withdrawal (%)</label><input type="number" min="0" max="100" step="0.1" [(ngModel)]="s.vendor.commissionPercent"><span class="hint">Kept by the platform on every vendor withdrawal. You can set a different % for one vendor in Admin → Vendors.</span></div><div class="field"><label>Vendor minimum withdrawal (₹)</label><input type="number" min="1" [(ngModel)]="vMinW"></div></div>
+      <div class="grid g2 mt"><div class="field"><label>Partner commission on withdrawal (%)</label><input type="number" min="0" max="100" step="0.1" [(ngModel)]="s.partner.commissionPercent"><span class="hint">Kept by the platform on every partner withdrawal. You can set a different % for one partner in Admin → Partners.</span></div><div class="field"><label>Partner minimum withdrawal (₹)</label><input type="number" min="1" [(ngModel)]="pMinW"></div></div>
       <div class="field"><label>Payment methods (comma separated)</label><input [(ngModel)]="methods"></div>
       <div class="field"><label>Deposit instructions shown to users</label><textarea [(ngModel)]="s.wallet.depositInstructions" style="min-height:64px"></textarea></div></section>
 
@@ -89,9 +90,9 @@ const toP = (r: any) => Math.round(Number(r || 0) * 100);
   styles: [`.stack{display:grid;gap:16px}.preview{display:flex;gap:10px;align-items:center;background:var(--gold-50);border:1px solid #DDD7C4;border-radius:12px;padding:10px 14px;font-size:.9rem}.fee{border:1px solid var(--border);border-radius:14px;padding:14px}.legal{border-style:dashed}`] })
 export class AdminSettingsPage implements OnInit {
   api = inject(Api); toast = inject(ToastService); s: any = null; busy = signal(false);
-  minBalance = 0; vMinW = 0; minW = 0; minD = 0; minPrincipal = 0; refMinDeposit = 0; refFixed = 0; methods = ''; legal = false; Number = Number;
+  minBalance = 0; vMinW = 0; pMinW = 0; minW = 0; minD = 0; minPrincipal = 0; refMinDeposit = 0; refFixed = 0; methods = ''; legal = false; Number = Number;
   ngOnInit() {
-    this.api.get<any>('/admin/settings').subscribe({ next: (r) => { this.s = r; this.minBalance = rupees(r.returns.minBalance); this.minW = rupees(r.wallet.minWithdrawal); this.vMinW = rupees(r.vendor?.minWithdrawal ?? 50000); r.vendor = r.vendor || { commissionPercent: 10 }; this.minD = rupees(r.wallet.minDeposit); this.minPrincipal = rupees(r.principalReturn.minPrincipal); this.refMinDeposit = rupees(r.referral.deposit.minAmount); this.refFixed = rupees(r.referral.deposit.fixedAmount); this.methods = (r.wallet.methods || []).join(', '); }, error: (e) => this.toast.err(e) });
+    this.api.get<any>('/admin/settings').subscribe({ next: (r) => { this.s = r; this.minBalance = rupees(r.returns.minBalance); this.minW = rupees(r.wallet.minWithdrawal); this.vMinW = rupees(r.vendor?.minWithdrawal ?? 50000); r.vendor = r.vendor || { commissionPercent: 10 }; this.pMinW = rupees(r.partner?.minWithdrawal ?? 50000); r.partner = r.partner || { commissionPercent: 10 }; this.minD = rupees(r.wallet.minDeposit); this.minPrincipal = rupees(r.principalReturn.minPrincipal); this.refMinDeposit = rupees(r.referral.deposit.minAmount); this.refFixed = rupees(r.referral.deposit.fixedAmount); this.methods = (r.wallet.methods || []).join(', '); }, error: (e) => this.toast.err(e) });
   }
   daily() {
     const r = this.s.returns; if (r.inputMode !== 'monthly') return Number(r.dailyPercent || 0).toFixed(4);
@@ -115,6 +116,7 @@ export class AdminSettingsPage implements OnInit {
         tds: { ...s.wallet.tds, percent: Number(s.wallet.tds.percent) }, service: { ...s.wallet.service, percent: Number(s.wallet.service.percent) },
         principalLock: { ...s.wallet.principalLock, days: Number(s.wallet.principalLock.days || 0), date: s.wallet.principalLock.date || null } },
       vendor: { commissionPercent: Math.min(100, Math.max(0, Number(s.vendor?.commissionPercent) || 0)), minWithdrawal: toP(this.vMinW) },
+      partner: { commissionPercent: Math.min(100, Math.max(0, Number(s.partner?.commissionPercent) || 0)), minWithdrawal: toP(this.pMinW) },
       contact: { ...s.contact, whatsapp: String(s.contact.whatsapp).replace(/\D/g, '') }, legalReviewConfirmed: this.legal };
     this.busy.set(true);
     this.api.put<any>('/admin/settings', body).subscribe({ next: (r) => { this.busy.set(false); this.s = r; this.toast.ok('Settings saved'); }, error: (e) => { this.busy.set(false); this.toast.err(e); } });
