@@ -4,7 +4,7 @@ import { COMMON } from '../../shared/common';
 import { Confirm } from '../../shared/ui';
 import { Api, ToastService, PartnerAuth, fileUrl, inr, toPaise } from '../../core/core';
 import { LocationPickerComponent } from '../../shared/location-picker';
-import { PartnerOrdersSection, PartnerProductsSection } from './store';
+import { PartnerProductsSection, PartnerOrdersSection } from './store';
 
 const MOBILE = /^[6-9]\d{9}$/;
 const PASSWORD = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/;
@@ -110,6 +110,7 @@ const blank = () => ({ id: '', kind: 'service', catSel: 'Home Appliances', catOt
         <p style="margin:0"><b>{{k.businessName}}</b> · {{k.quantity}} unit(s)</p>
         <p class="sm" style="margin:0">{{k.customerName}} · <a class="mono" [href]="'tel:+91' + k.mobile">{{k.mobile}}</a></p>
         <p class="sm" style="margin:0">{{k.address}}</p>
+        @if (k.location?.lat != null) { <a class="sm" target="_blank" rel="noopener" [href]="'https://www.google.com/maps/search/?api=1&query=' + k.location.lat + ',' + k.location.lng">Open customer's location in Maps</a> }
         <p class="sm muted" style="margin:0">For {{k.preferredDate | date:'mediumDate'}} · booked {{k.createdAt | date:'medium'}}</p>
         @if (k.description) { <p class="sm" style="margin:0">{{k.description}}</p> }
         @if (k.amount) { <p class="sm" style="margin:0"><b>Amount:</b> {{money(k.amount)}}</p> }
@@ -168,7 +169,7 @@ const blank = () => ({ id: '', kind: 'service', catSel: 'Home Appliances', catOt
       <div class="field"><label for="b-a">Address</label><textarea id="b-a" style="min-height:60px" [(ngModel)]="x.address"></textarea></div>
       <div class="grid g2"><div class="field"><label for="b-ci">City / area</label><input id="b-ci" [(ngModel)]="x.city"></div><div class="field"><label for="b-pc">Pincode</label><input id="b-pc" inputmode="numeric" maxlength="6" [(ngModel)]="x.pincode" (ngModelChange)="x.pincode = digits6(x.pincode)"></div></div>
       <h4 style="margin:14px 0 4px">Location on the map</h4><p class="muted sm mb">Customers use this pin for directions. Use your current location, paste it from Google Maps, or tap and drag the pin.</p>
-      <app-location-picker [(value)]="x.location" [addressParts]="[x.address, x.city, x.pincode]" resolveUrl="/partner/resolve-map-link"/>
+      <app-location-picker [(value)]="x.location" [addressParts]="[x.address, x.city, x.pincode]" [wantAddress]="true" resolveUrl="/partner/resolve-map-link" (addressFound)="onFound(x, $event)"/>
       <div class="grid g2" style="margin-top:12px"><div class="field"><label for="b-m">Contact mobile</label><input id="b-m" type="tel" inputmode="numeric" maxlength="10" [(ngModel)]="x.contactMobile" (ngModelChange)="x.contactMobile = digits(x.contactMobile)"></div>
         <div class="field"><label for="b-w">WhatsApp number <span class="muted">(optional)</span></label><input id="b-w" type="tel" inputmode="numeric" maxlength="10" [(ngModel)]="x.whatsapp" (ngModelChange)="x.whatsapp = digits(x.whatsapp)"></div></div>
       <div class="grid g2"><div class="field"><label for="b-e">Email <span class="muted">(optional)</span></label><input id="b-e" type="email" [(ngModel)]="x.email"></div>
@@ -219,6 +220,12 @@ export class PartnerDashboardPage implements OnInit, OnDestroy {
   }
   digits(v: string) { return (v || '').replace(/\D/g, '').slice(0, 10); }
   digits6(v: string) { return (v || '').replace(/\D/g, '').slice(0, 6); }
+  /** Pin → address. Automatic fill only touches empty boxes; the button replaces them. */
+  onFound(x: any, r: { address: string; city: string; pincode: string; auto: boolean }) {
+    if (!r.auto || !(x.address || '').trim()) { if (r.address) x.address = r.address; }
+    if (r.city && (!r.auto || !(x.city || '').trim())) x.city = r.city;
+    if (r.pincode && (!r.auto || !(x.pincode || '').trim())) x.pincode = r.pincode;
+  }
   openNew() { const b = blank(); b.city = this.p.city || ''; b.pincode = this.p.pincode || ''; b.address = this.p.address || ''; b.contactMobile = this.me()?.mobile || ''; this.f.set(b); }
   openEdit(b: any) {
     const known = this.cats().includes(b.category) && b.category !== 'Other';

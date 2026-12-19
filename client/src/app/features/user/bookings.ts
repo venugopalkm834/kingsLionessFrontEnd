@@ -22,7 +22,7 @@ import { COMMON } from '../../shared/common';
   <app-modal [open]="!!view()" [drawer]="true" title="Booking details" (close)="view.set(null)">
     @if (view(); as b) {
       <div class="row wrap"><b class="mono">{{b.bookingId}}</b><app-badge [v]="b.status"/></div>
-      <dl class="dl mt mb"><dt>Service</dt><dd>{{b.serviceName}} ({{b.category}})</dd>@if (b.partnerName) { <dt>Provider</dt><dd>{{b.partnerName}}</dd> }<dt>Quantity</dt><dd>{{b.quantity}}</dd><dt>Preferred date</dt><dd>{{b.preferredDate | date:'mediumDate'}}</dd><dt>Mobile</dt><dd>{{b.mobile}}</dd><dt>Address</dt><dd>{{b.address}}</dd>@if (b.paidAmount) { <dt>Paid to partner</dt><dd>{{inr(b.paidAmount)}}</dd> }
+      <dl class="dl mt mb"><dt>Service</dt><dd>{{b.serviceName}} ({{b.category}})</dd>@if (b.partnerName) { <dt>Provider</dt><dd>{{b.partnerName}}</dd> }<dt>Quantity</dt><dd>{{b.quantity}}</dd><dt>Preferred date</dt><dd>{{b.preferredDate | date:'mediumDate'}}</dd><dt>Mobile</dt><dd>{{b.mobile}}</dd><dt>Address</dt><dd>{{b.address}}</dd>@if (b.location?.lat != null) { <dt>Map pin</dt><dd><a target="_blank" rel="noopener" [href]="'https://www.google.com/maps/search/?api=1&query=' + b.location.lat + ',' + b.location.lng">View on map</a></dd> }@if (b.paidAmount) { <dt>Paid to partner</dt><dd>{{inr(b.paidAmount)}}</dd> }
         @if (b.description) { <dt>Description</dt><dd>{{b.description}}</dd> } @if (b.additional) { <dt>Additional</dt><dd>{{b.additional}}</dd> } @if (b.remarks) { <dt>Admin remarks</dt><dd>{{b.remarks}}</dd> }</dl>
       @if (b.audio) { <h3 class="mb">Your voice note</h3><audio controls preload="none" [src]="url(b.audio)"></audio> }
       <h3 class="mb mt">Progress</h3>

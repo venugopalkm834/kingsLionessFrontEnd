@@ -3,9 +3,10 @@ import { FormBuilder, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Api, Auth, Site, ToastService, fileUrl } from '../../core/core';
 import { WaIconComponent } from '../../shared/wa-icon';
-import { COMMON, showErr } from '../../shared/common';
 import { PartnerBookComponent } from '../../shared/partner-book';
-import { PartnerPayComponent, PartnerShopComponent } from '../../shared/partner-shop';
+import { LocationPickerComponent, LatLng } from '../../shared/location-picker';
+import { PartnerShopComponent, PartnerPayComponent } from '../../shared/partner-shop';
+import { COMMON, showErr } from '../../shared/common';
 
 const TAGS: Record<string, string> = { 'home-appliances': 'Repair · Install', logistics: 'Move · Deliver', 'manpower-supply': 'Hire · Staff', 'civil-works': 'Build · Renovate', trading: 'Source · Supply', others: 'Anything else' };
 // Shown when the API has no services yet (before `npm run seed`) or is unreachable, so the page is never empty.
@@ -18,7 +19,7 @@ const DEFAULT_SERVICES = [
   { _id: 'd6', slug: 'others', name: 'Others', description: 'Tell us what you need and we will find the right professional.', items: [], allowCustom: true },
 ].map((d) => ({ ...d, image: `assets/services/${d.slug}.svg`, fallback: true }));
 
-@Component({ standalone: true, imports: [...COMMON, WaIconComponent, PartnerBookComponent, PartnerShopComponent, PartnerPayComponent], template: `
+@Component({ standalone: true, imports: [...COMMON, WaIconComponent, PartnerBookComponent, LocationPickerComponent, PartnerShopComponent, PartnerPayComponent], template: `
   @if (banners().length) {
     <section class="banners" aria-label="Offers and announcements"><div class="container"><div class="bwrap">
       @for (b of banners(); track b._id; let i = $index) {
@@ -107,6 +108,8 @@ const DEFAULT_SERVICES = [
         <div class="grid g2"><div class="field" [class.err]="e('quantity')"><label for="b-qty">Quantity</label><input id="b-qty" type="number" min="1" formControlName="quantity"></div>
           <div class="field" [class.err]="e('preferredDate')"><label for="b-date">Preferred date</label><input id="b-date" type="date" formControlName="preferredDate" [min]="today"><span class="err-t">{{e('preferredDate') ? 'Choose a date' : ''}}</span></div></div>
         <div class="field" [class.err]="e('address')"><label for="b-addr">Address</label><textarea id="b-addr" formControlName="address" style="min-height:70px"></textarea><span class="err-t">{{e('address') ? 'Address is required (min 5 characters)' : ''}}</span></div>
+        <div class="field"><label>Your location on the map <span class="muted">(optional, helps the team find you)</span></label>
+          <app-location-picker [(value)]="bloc" [addressParts]="[bf.value.address || '']" [wantAddress]="true" resolveUrl="/resolve-map-link" (addressFound)="onFound($event)"/></div>
         <div class="field"><label for="b-add">Additional requirements</label><textarea id="b-add" formControlName="additional" style="min-height:60px"></textarea></div>
         <button class="btn btn-primary btn-block" [disabled]="busy()">{{busy() ? 'Submitting…' : 'Submit booking'}}</button>
       </form> }
@@ -179,7 +182,15 @@ export class HomePage implements OnInit, OnDestroy {
     if (!s) return;
     if (this.auth.me()?.role !== 'user') { this.toast.err('Please sign in to book a service'); this.router.navigate(['/login'], { queryParams: { returnUrl: '/' } }); return; }
     this.sel.set(s); this.done.set(null); this.audio = null;
+    this.bloc = null;
     this.bf.reset({ mobile: this.auth.me()!.mobile || '', quantity: 1, serviceName: '', description: '', address: '', preferredDate: '', additional: '' });
+  }
+  bloc: LatLng | null = null;
+  /** Pin → address: automatic fill only when the address box is empty; the "Fill address from pin" button always replaces it. */
+  onFound(f: { address: string; city: string; pincode: string; auto: boolean }) {
+    if (f.auto && (this.bf.value.address || '').trim()) return;
+    const text = [f.address, f.city].filter(Boolean).join(', ') + (f.pincode ? ' - ' + f.pincode : '');
+    if (text.trim().length >= 5) this.bf.patchValue({ address: text });
   }
   closeBook() { this.sel.set(null); this.done.set(null); }
   submitBook() {
@@ -187,6 +198,7 @@ export class HomePage implements OnInit, OnDestroy {
     const v = this.bf.getRawValue(); const s = this.sel(); const fd = new FormData();
     fd.append('serviceName', v.serviceName.trim()); fd.append('category', s.name); if (!s.fallback) fd.append('serviceId', s._id);
     fd.append('mobile', v.mobile); fd.append('quantity', String(v.quantity)); fd.append('address', v.address.trim()); fd.append('preferredDate', v.preferredDate);
+    if (this.bloc) { fd.append('lat', String(this.bloc.lat)); fd.append('lng', String(this.bloc.lng)); }
     if (v.description) fd.append('description', v.description); if (v.additional) fd.append('additional', v.additional);
     if (this.audio) fd.append('audio', this.audio, this.audio.name);
     this.busy.set(true);
