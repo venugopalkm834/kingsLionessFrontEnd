@@ -2,10 +2,10 @@ import { Component, inject, signal, OnInit, OnDestroy } from '@angular/core';
 import { Subject, debounceTime, switchMap, takeUntil, catchError, of } from 'rxjs';
 import { RouterLink } from '@angular/router';
 import { COMMON } from '../../shared/common';
+import { PartnerBookComponent } from '../../shared/partner-book';
+import { PartnerShopComponent, PartnerPayComponent } from '../../shared/partner-shop';
 import { Router } from '@angular/router';
 import { Api, Auth, ToastService, PartnerAuth, fileUrl } from '../../core/core';
-import { PartnerBookComponent } from '../../shared/partner-book';
-import { PartnerPayComponent, PartnerShopComponent } from '../../shared/partner-shop';
 
 /* ============ PUBLIC: businesses listed by approved partners. Filter by category, search by pincode, area or name. ============ */
 @Component({ standalone: true, imports: [...COMMON, RouterLink, PartnerBookComponent, PartnerShopComponent, PartnerPayComponent], template: `
