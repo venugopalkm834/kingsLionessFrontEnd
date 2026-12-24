@@ -15,6 +15,7 @@ import { COMMON } from '../../shared/common';
         <p style="margin:6px 0 0"><b>{{o.businessName}}</b>@if (o.partnerName) { <span class="muted sm"> · {{o.partnerName}}</span> }</p>
         <div class="its">@for (i of o.items; track $index) { <div class="it">@if (i.image) { <img [src]="file(i.image)" [alt]="i.name" loading="lazy"> }<span>{{i.name}} <span class="muted sm">× {{i.qty}}</span></span><b>{{inr(i.price * i.qty)}}</b></div> }</div>
         <div class="row between"><span class="muted sm">{{o.address}}</span><b>{{inr(o.total)}}</b></div>
+        @if (o.location?.lat != null) { <a class="sm" target="_blank" rel="noopener" [href]="'https://www.google.com/maps/search/?api=1&query=' + o.location.lat + ',' + o.location.lng">Delivery pin on map</a> }
         @if (o.refunded) { <p class="sm" style="margin:0;color:var(--ok,#15803d)">Refunded {{inr(o.total)}} to your wallet.</p> }
         @if (o.remarks) { <p class="sm muted" style="margin:0">Partner's note: {{o.remarks}}</p> }
         @if (o.timeline?.length) { <details class="sm"><summary class="muted">Progress</summary><ul class="tl">@for (t of o.timeline; track $index) { <li><b>{{label(t.status)}}</b> · {{t.at | date:'d MMM, h:mm a'}}@if (t.note) { <span class="muted"> — {{t.note}}</span> }</li> }</ul></details> }

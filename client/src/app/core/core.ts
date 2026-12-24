@@ -174,7 +174,7 @@ export class Site {
   load() { this.api.get<any>('/program-info').subscribe({ next: (i) => this.info.set(i), error: () => {} }); }
 }
 
-export const inr = (paise: number | null | undefined) => '₹' + ((paise || 0) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const inr = (paise: number | null | undefined) => ((paise || 0) < 0 ? '-' : '') + '₹' + (Math.abs(paise || 0) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const toPaise = (rupees: number | string | null | undefined) => Math.round(Number(rupees || 0) * 100);
 export const uid = () => (globalThis.crypto && (globalThis.crypto as any).randomUUID ? (globalThis.crypto as any).randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 12));
 export const fileUrl = (p?: string | null) => (!p ? '' : p.startsWith('/uploads') ? environment.fileBase + p : p);

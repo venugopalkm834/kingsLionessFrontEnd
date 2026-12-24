@@ -191,7 +191,7 @@ export class AdminSoundPage implements OnInit {
 
   <app-modal [open]="!!wv()" [title]="'Wallet · ' + (wv()?.companyName || '')" (close)="wv.set(null)">
     @if (wv(); as v) {
-      <p class="muted sm mb">Balance {{inr(v.balance)}}. Credit the money this vendor has earned. They can withdraw it after you approve their request.</p>
+      <p class="muted sm mb">Balance {{inr(v.balance)}}. Credit money this vendor has earned, or deduct it. A deduction can take the balance below zero: the vendor then owes that amount, later payments first pay it off, and they cannot withdraw until it is clear.</p>
       <div class="field"><label>Action</label><select [(ngModel)]="dir"><option value="credit">Credit (add money)</option><option value="debit">Deduct (take back)</option></select></div>
       <div class="field"><label>Amount (₹)</label><input type="number" min="1" [(ngModel)]="amt"></div>
       <div class="field"><label>Reason (shown in the vendor statement)</label><input [(ngModel)]="reason" maxlength="300" placeholder="e.g. Payout for booking BKG-1234"></div>
@@ -381,7 +381,7 @@ export class AdminPartnerWithdrawalsPage implements OnInit {
 
   <app-modal [open]="!!wv()" [title]="'Wallet · ' + (wv()?.businessName || wv()?.name || '')" (close)="wv.set(null)">
     @if (wv(); as v) {
-      <p class="muted sm mb">Balance {{money(v.totals?.wallet?.balance || v.balance || 0)}}. Credit or deduct money. Every change is in the partner statement and the audit log.</p>
+      <p class="muted sm mb">Balance {{money(v.totals?.wallet?.balance || v.balance || 0)}}. Credit or deduct money. A deduction can take the balance below zero: the partner then owes that amount, later payments first pay it off, and they cannot withdraw until it is clear. Every change is in the statement and the audit log.</p>
       <div class="field"><label>Action</label><select [(ngModel)]="dir"><option value="credit">Credit (add money)</option><option value="debit">Deduct (take back)</option></select></div>
       <div class="field"><label>Amount (₹)</label><input type="number" min="1" [(ngModel)]="amt"></div>
       <div class="field"><label>Reason (shown in the partner statement)</label><input [(ngModel)]="reason" maxlength="300"></div>

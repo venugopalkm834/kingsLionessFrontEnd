@@ -94,6 +94,7 @@ export class PartnerProductsSection implements OnInit {
       <div class="row between wrap"><b class="mono">{{o.orderId}}</b><span [class]="'badge b-' + badge(o.status)">{{label(o.status)}}</span></div>
       <p class="sm" style="margin:0"><b>{{o.customerName}}</b> · <a class="mono" [href]="'tel:+91' + o.mobile">{{o.mobile}}</a></p>
       <p class="sm" style="margin:0">{{o.address}}</p>
+      @if (o.location?.lat != null) { <a class="sm" target="_blank" rel="noopener" [href]="'https://www.google.com/maps/search/?api=1&query=' + o.location.lat + ',' + o.location.lng"><lucide-icon name="map-pin" [size]="13"/> Open delivery location in Maps</a> }
       <div class="its">@for (i of o.items; track $index) { <div class="row between sm"><span>{{i.name}} × {{i.qty}}</span><span>{{inr(i.price * i.qty)}}</span></div> }</div>
       <div class="row between"><span class="muted sm">{{o.createdAt | date:'d MMM, h:mm a'}} · {{o.businessName}}</span><b>{{inr(o.total)}}</b></div>
       @if (o.note) { <p class="sm" style="margin:0">Customer note: {{o.note}}</p> }

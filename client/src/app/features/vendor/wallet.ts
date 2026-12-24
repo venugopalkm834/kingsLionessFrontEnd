@@ -11,7 +11,8 @@ const IFSC = /^[A-Za-z]{4}0[A-Za-z0-9]{6}$/;
       <a class="btn btn-ghost btn-sm" routerLink="/vendor-portal/dashboard"><lucide-icon name="store" [size]="15"/> Vendor details</a></div>
     @if (!d()) { <app-skeleton [n]="3" [h]="100"/> } @else {
     <div class="grid g3">
-      <div class="card hero"><div class="sm">Wallet balance</div><div class="big">{{inr(d().balance)}}</div><div class="sm">Available to withdraw</div></div>
+      <div class="card hero"><div class="sm">Wallet balance</div><div class="big">{{inr(d().balance)}}</div><div class="sm">{{d().balance < 0 ? 'Amount you owe' : 'Available to withdraw'}}</div></div>
+      @if (d().balance < 0) { <div class="card" style="border-color:#F3B7AF;background:#FDECEA"><p class="sm" style="margin:0"><b>Your wallet is below zero.</b> The administrator deducted money. New payments first clear {{inr(-d().balance)}}, and you can withdraw again once the balance is above zero.</p></div> }
       <div class="card st"><div class="sm muted">Received amount</div><div class="num">{{inr(d().totalReceived)}}</div><div class="sm muted">Total credited by admin</div></div>
       <div class="card st"><div class="sm muted">Withdrawn</div><div class="num">{{inr(d().totalWithdrawn)}}</div><div class="sm muted">{{d().pending ? inr(d().pending) + ' waiting for approval' : 'After commission, approved'}}</div></div></div>
 

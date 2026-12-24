@@ -4,12 +4,13 @@ import { FormsModule } from '@angular/forms';
 import { LucideAngularModule } from 'lucide-angular';
 import { Api, Auth, ToastService, inr, toPaise, fileUrl } from '../core/core';
 import { ModalComponent } from './ui';
+import { LocationPickerComponent, LatLng } from './location-picker';
 
 /**
  * Sales window for a partner's business: the products the partner sells, an add-to-cart basket and checkout.
  * The order is paid from the customer's wallet straight into the partner's wallet, and the partner then accepts and delivers it.
  */
-@Component({ selector: 'app-partner-shop', standalone: true, imports: [FormsModule, RouterLink, LucideAngularModule, ModalComponent], template: `
+@Component({ selector: 'app-partner-shop', standalone: true, imports: [FormsModule, RouterLink, LucideAngularModule, ModalComponent, LocationPickerComponent], template: `
   <app-modal [open]="!!biz" [title]="done() ? 'Order placed' : step() === 'checkout' ? 'Checkout' : view() ? 'Product details' : 'Products · ' + (biz?.name || '')" (close)="close()">
     @if (biz) {
       @if (done(); as d) {
@@ -21,6 +22,8 @@ import { ModalComponent } from './ui';
           <div class="row between ln tot"><span>Total</span><b>{{inr(total())}}</b></div></div>
         <div class="field"><label for="ps-m">Your mobile number</label><input id="ps-m" type="tel" inputmode="numeric" maxlength="10" [(ngModel)]="f.mobile" (ngModelChange)="f.mobile = digits(f.mobile)"></div>
         <div class="field"><label for="ps-a">Delivery address</label><textarea id="ps-a" style="min-height:70px" [(ngModel)]="f.address"></textarea></div>
+        <div class="field"><label>Delivery location <span class="muted">(use your current location, or drop a pin)</span></label>
+          <app-location-picker [(value)]="loc" [addressParts]="[f.address]" [wantAddress]="true" resolveUrl="/resolve-map-link" (addressFound)="onFound($event)"/></div>
         <div class="field"><label for="ps-n">Note for the partner <span class="muted">(optional)</span></label><textarea id="ps-n" style="min-height:56px" maxlength="300" [(ngModel)]="f.note"></textarea></div>
         <div class="wbal" [class.low]="short()"><span>Your earning wallet balance</span><b class="mono">{{earned() === null ? '…' : inr(earned()!)}}</b></div>
         @if (short()) { <p class="sm" style="margin:6px 0;color:var(--danger,#b91c1c)"><b>Not enough balance.</b> You need {{inr(total() - earned()!)}} more in your earned income. <a routerLink="/wallet" (click)="close()">Open wallet</a></p> }
@@ -102,7 +105,7 @@ export class PartnerShopComponent {
   private api = inject(Api); private auth = inject(Auth); private toast = inject(ToastService); private router = inject(Router);
   private _biz: any = null;
   @Input() set biz(v: any) {
-    this._biz = v; this.cart.set({}); this.done.set(null); this.view.set(null); this.zoom.set(false); this.step.set('shop'); this.products.set([]);
+    this._biz = v; this.cart.set({}); this.loc = null; this.done.set(null); this.view.set(null); this.zoom.set(false); this.step.set('shop'); this.products.set([]);
     if (v) { this.loadBalance(); this.f = { mobile: this.auth.me()?.mobile || '', address: '', note: '' }; this.loading.set(true);
       this.api.get<any[]>(`/partner-businesses/${v.id}/products`).subscribe({ next: (r) => { this.products.set(r); this.loading.set(false); }, error: (e) => { this.loading.set(false); this.toast.err(e); } }); }
   }
@@ -117,9 +120,13 @@ export class PartnerShopComponent {
   te(e: TouchEvent, v: any) { const dx = e.changedTouches[0].clientX - this.tx0; if (Math.abs(dx) > 45 && (v.images?.length || 0) > 1) this.nav(dx < 0 ? 1 : -1, v); }
   discount(v: any) { return v.mrp > v.price ? Math.round((1 - v.price / v.mrp) * 100) : 0; }
   buyNow(p: any) { if (!this.qty(p.id)) this.add(p); this.view.set(null); this.zoom.set(false); this.step.set('checkout'); }
-  earned = signal<number | null>(null);
+  earned = signal<number | null>(null); loc: LatLng | null = null;
   loadBalance() { this.api.get<any>('/wallet').subscribe({ next: (r) => this.earned.set(r.wallet?.earned ?? null), error: () => this.earned.set(null) }); }
   short() { const e = this.earned(); return e !== null && this.total() > e; }
+  onFound(r: { address: string; city: string; pincode: string; auto: boolean }) {
+    if (r.auto && this.f.address.trim()) return;
+    const t = [r.address, r.city].filter(Boolean).join(', ') + (r.pincode ? ' - ' + r.pincode : ''); if (t.trim().length >= 5) this.f.address = t;
+  }
   qty(id: string) { return this.cart()[id] || 0; }
   lines() { return this.products().filter((p) => this.qty(p.id) > 0).map((p) => ({ p, qty: this.qty(p.id) })); }
   count() { return this.lines().reduce((n, l) => n + l.qty, 0); }
@@ -141,7 +148,7 @@ export class PartnerShopComponent {
     if (f.address.trim().length < 5) return this.toast.err('Enter your full delivery address');
     if (!this.count()) return this.toast.err('Your cart is empty');
     this.busy.set(true);
-    this.api.post<any>(`/partner-businesses/${this.biz.id}/order`, { items: this.lines().map((l) => ({ productId: l.p.id, qty: l.qty })), mobile: f.mobile, address: f.address.trim(), note: (f.note || '').trim() })
+    this.api.post<any>(`/partner-businesses/${this.biz.id}/order`, { items: this.lines().map((l) => ({ productId: l.p.id, qty: l.qty })), mobile: f.mobile, address: f.address.trim(), note: (f.note || '').trim(), ...(this.loc ? { lat: this.loc.lat, lng: this.loc.lng } : {}) })
       .subscribe({ next: (o) => { this.busy.set(false); this.done.set(o); this.loadBalance(); }, error: (e) => { this.busy.set(false); this.toast.err(e); } });
   }
 }
