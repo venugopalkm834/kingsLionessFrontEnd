@@ -34,6 +34,8 @@ export const routes: Routes = [
     { path: 'partner-portal/dashboard', canActivate: [partnerGuard], loadComponent: () => import('./features/partner/partner').then((m) => m.PartnerDashboardPage) },
     { path: 'partner-portal/wallet', canActivate: [partnerGuard], loadComponent: () => import('./features/partner/wallet').then((m) => m.PartnerWalletPage) },
     { path: 'vendor-portal', loadComponent: () => import('./features/vendor/vendor').then((m) => m.VendorPortalPage) },
+    { path: 'partner-portal/notifications', canActivate: [partnerGuard], data: { kind: 'partner' }, loadComponent: () => import('./features/user/account').then((m) => m.PortalNotificationsPage) },
+    { path: 'vendor-portal/notifications', canActivate: [vendorGuard], data: { kind: 'vendor' }, loadComponent: () => import('./features/user/account').then((m) => m.PortalNotificationsPage) },
     { path: 'vendor-portal/wallet', canActivate: [vendorGuard], loadComponent: () => import('./features/vendor/wallet').then((m) => m.VendorWalletPage) },
     { path: 'vendor-portal/dashboard', canActivate: [vendorGuard], loadComponent: () => import('./features/vendor/vendor').then((m) => m.VendorDashboardPage) },
     { path: 'bookings', canActivate: [userGuard], loadComponent: () => import('./features/user/bookings').then((m) => m.BookingsPage) },

@@ -1,5 +1,5 @@
 import { Component, inject, signal, OnInit } from '@angular/core';
-import { Api, ToastService, NotifySound, fileUrl, inr, toPaise } from '../../core/core';
+import { Api, ToastService, NotifySound, fileUrl, inr, toPaise, shrinkImage } from '../../core/core';
 import { Confirm } from '../../shared/ui';
 import { COMMON } from '../../shared/common';
 
@@ -101,19 +101,21 @@ export class AdminPaymentAccountsPage implements OnInit {
       <div class="field"><label for="b-l">Link when clicked (optional)</label><input id="b-l" name="link" [(ngModel)]="m.link" maxlength="300" placeholder="https://…" autocapitalize="none"></div>
       @if (m._id) { <div class="field"><label for="b-o">Order</label><input id="b-o" type="number" name="order" [(ngModel)]="m.order" min="0"></div> }
       <label class="row sm mb"><input type="checkbox" name="active" [(ngModel)]="m.active"> Show on the landing page</label>
+      @if (saveErr()) { <p class="err-t" role="alert" style="margin:0 0 10px;font-weight:600">{{saveErr()}}</p> }
       <button class="btn btn-primary btn-block" [disabled]="busy()">{{busy() ? 'Saving…' : 'Save banner'}}</button>
     </form> }
   </app-modal>`,
   styles: [`.bn{display:grid;gap:10px;align-content:start}.bn.off{opacity:.65}.bimg{width:100%;aspect-ratio:16/6;object-fit:cover;border-radius:12px;border:1px solid var(--border);background:#111}`] })
 export class AdminBannersPage implements OnInit {
   api = inject(Api); toast = inject(ToastService); confirm = inject(Confirm); file = fileUrl;
-  items = signal<any[]>([]); loading = signal(true); busy = signal(false); preview = signal(''); m: any = null; img: File | null = null;
+  broken: Record<string, boolean> = {}; items = signal<any[]>([]); loading = signal(true); busy = signal(false); preview = signal(''); saveErr = signal(''); m: any = null; img: File | null = null;
   ngOnInit() { this.load(); }
   load() { this.api.get<any[]>('/admin/banners').subscribe({ next: (r) => { this.items.set(r); this.loading.set(false); }, error: (e) => { this.loading.set(false); this.toast.err(e); } }); }
-  openForm(b: any) { this.img = null; this.preview.set(''); this.m = b ? { ...b } : { _id: '', image: '', title: '', subtitle: '', link: '', order: 0, active: true }; }
-  pick(e: Event) {
-    const f = (e.target as HTMLInputElement).files?.[0] || null;
-    if (f && (!f.type.startsWith('image/') || f.size > 5 * 1024 * 1024)) { this.toast.err('Choose an image under 5 MB'); (e.target as HTMLInputElement).value = ''; return; }
+  openForm(b: any) { this.img = null; this.preview.set(''); this.saveErr.set(''); this.m = b ? { ...b } : { _id: '', image: '', title: '', subtitle: '', link: '', order: 0, active: true }; }
+  async pick(e: Event) {
+    const el = e.target as HTMLInputElement; let f = el.files?.[0] || null;
+    if (f && !f.type.startsWith('image/')) { this.toast.err('Choose an image file (JPG, PNG or WEBP)'); el.value = ''; return; }
+    if (f) { f = await shrinkImage(f, 1600, 0.82, 800 * 1024); if (f.size > 5 * 1024 * 1024) { this.toast.err('This image is too large. Choose a smaller one.'); el.value = ''; return; } }
     this.img = f; this.preview.set(f ? URL.createObjectURL(f) : '');
   }
   save() {
@@ -121,9 +123,9 @@ export class AdminBannersPage implements OnInit {
     const link = String(m.link || '').trim(); if (link && !/^https?:\/\//i.test(link)) return this.toast.err('The link must start with http:// or https://');
     const fd = new FormData(); fd.append('title', String(m.title || '').trim()); fd.append('subtitle', String(m.subtitle || '').trim()); fd.append('link', link);
     fd.append('active', String(!!m.active)); fd.append('order', String(m.order || 0)); if (this.img) fd.append('image', this.img);
-    this.busy.set(true);
+    this.busy.set(true); this.saveErr.set('');
     const req = m._id ? this.api.put<any>('/admin/banners/' + m._id, fd) : this.api.post<any>('/admin/banners', fd);
-    req.subscribe({ next: () => { this.busy.set(false); this.m = null; this.toast.ok('Banner saved'); this.load(); }, error: (e) => { this.busy.set(false); this.toast.err(e); } });
+    req.subscribe({ next: () => { this.busy.set(false); this.m = null; this.toast.ok('Banner saved'); this.load(); }, error: (e) => { this.busy.set(false); const msg = (typeof e?.error === 'string' ? '' : e?.error?.message) || ToastService.byStatus(e?.status); this.saveErr.set(msg + ' [' + (m._id ? 'PUT' : 'POST') + ' ' + (e?.status ?? '?') + ']'); this.toast.err(msg); } });
   }
   toggle(b: any) { this.api.patch('/admin/banners/' + b._id + '/toggle').subscribe({ next: () => this.load(), error: (e) => this.toast.err(e) }); }
   async remove(b: any) {

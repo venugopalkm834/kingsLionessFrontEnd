@@ -32,10 +32,12 @@ export class MapComponent implements AfterViewInit, OnChanges, OnDestroy {
   @Input() pick = false;
   @Input() point: { lat: number; lng: number } | null = null; // the chosen location in pick mode
   @Input() selectedId: string | null = null;
+  /** Accuracy of the device reading in metres; drawn as a circle around the chosen pin (pick mode). */
+  @Input() accuracy: number | null = null;
   @Output() picked = new EventEmitter<{ lat: number; lng: number }>();
   @Output() pinClick = new EventEmitter<string>();
   error = signal('');
-  private zone = inject(NgZone); private L: any; private map: any; private layer: any; private chosen: any; private gone = false;
+  private zone = inject(NgZone); private L: any; private map: any; private layer: any; private chosen: any; private circle: any; private gone = false;
 
   ngAfterViewInit() {
     loadLeaflet().then((L) => {
@@ -43,7 +45,11 @@ export class MapComponent implements AfterViewInit, OnChanges, OnDestroy {
       this.L = L;
       this.zone.runOutsideAngular(() => {
         this.map = L.map(this.el.nativeElement, { scrollWheelZoom: false }).setView([20.5937, 78.9629], 5);
-        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(this.map);
+        const street = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(this.map);
+        if (this.pick) { // satellite view makes it easy to put the pin on the exact building
+          const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Imagery &copy; Esri' });
+          L.control.layers({ Map: street, Satellite: sat }, undefined, { position: 'topright', collapsed: false }).addTo(this.map);
+        }
         this.layer = L.layerGroup().addTo(this.map);
         if (this.pick) this.map.on('click', (e: any) => this.choose(e.latlng.lat, e.latlng.lng));
         this.map.once('focus', () => this.map.scrollWheelZoom.enable());
@@ -54,7 +60,7 @@ export class MapComponent implements AfterViewInit, OnChanges, OnDestroy {
   ngOnChanges(c: SimpleChanges) {
     if (!this.map) return;
     if (c['pins']) this.draw();
-    if (c['point']) this.showChosen(true);
+    if (c['point'] || c['accuracy']) this.showChosen(true);
     if (c['selectedId']) this.select();
   }
   ngOnDestroy() { this.gone = true; try { this.map?.remove(); } catch { /* already gone */ } }
@@ -82,10 +88,13 @@ export class MapComponent implements AfterViewInit, OnChanges, OnDestroy {
   private showChosen(center: boolean) {
     if (!this.map || !this.pick) return; const L = this.L;
     this.zone.runOutsideAngular(() => {
-      if (!this.point) { if (this.chosen) { this.map.removeLayer(this.chosen); this.chosen = null; } return; }
+      if (!this.point) { if (this.chosen) { this.map.removeLayer(this.chosen); this.chosen = null; } if (this.circle) { this.map.removeLayer(this.circle); this.circle = null; } return; }
       const ll = [this.point.lat, this.point.lng];
       if (!this.chosen) { this.chosen = L.marker(ll, { draggable: true }).addTo(this.map); this.chosen.on('dragend', () => { const p = this.chosen.getLatLng(); this.choose(p.lat, p.lng); }); } else this.chosen.setLatLng(ll);
-      if (center) this.map.setView(ll, Math.max(this.map.getZoom(), 15));
+      const acc = this.accuracy && this.accuracy > 0 && this.accuracy <= 3000 ? this.accuracy : 0;
+      if (this.circle) { this.map.removeLayer(this.circle); this.circle = null; }
+      if (acc) this.circle = L.circle(ll, { radius: acc, color: '#1a73e8', weight: 1, fillOpacity: 0.12, interactive: false }).addTo(this.map);
+      if (center) { if (this.circle && acc > 30) this.map.fitBounds(this.circle.getBounds(), { maxZoom: 18, padding: [20, 20] }); else this.map.setView(ll, Math.max(this.map.getZoom(), 17)); }
     });
   }
 }

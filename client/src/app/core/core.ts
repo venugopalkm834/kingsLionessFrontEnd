@@ -160,7 +160,22 @@ export class ToastService {
   items = signal<Toast[]>([]); private n = 0;
   show(kind: 'ok' | 'err', text: string) { const id = ++this.n; this.items.update((a) => [...a, { id, kind, text }]); setTimeout(() => this.items.update((a) => a.filter((t) => t.id !== id)), 4800); }
   ok(t: string) { this.show('ok', t); }
-  err(e: any) { this.show('err', typeof e === 'string' ? e : e?.error?.message || (e?.status === 0 ? 'Cannot reach the server. Is the API running?' : 'Something went wrong')); }
+  err(e: any) { this.show('err', typeof e === 'string' ? e : e?.error?.message || ToastService.byStatus(e?.status)); }
+  /** A web server or proxy in front of the API often answers with its own page (no JSON message). Say what its status code means. */
+  static byStatus(code?: number): string {
+    switch (code) {
+      case 0: return 'Cannot reach the server. Is the API running?';
+      case 400: return 'The server could not read this request (HTTP 400).';
+      case 401: return 'You are not logged in, or the session ended (HTTP 401). Log in again.';
+      case 403: return 'The server blocked this request (HTTP 403). Ask your host to allow it.';
+      case 404: return 'The server does not have this feature (HTTP 404). Deploy the latest API.';
+      case 405: return 'The server does not allow this kind of request (HTTP 405). Ask your host to allow PUT and DELETE.';
+      case 413: return 'The file is too big for the server (HTTP 413). Ask your host to raise the upload limit (nginx: client_max_body_size 10m).';
+      case 429: return 'Too many requests (HTTP 429). Wait a minute and try again.';
+      case 502: case 503: case 504: return `The API is not responding (HTTP ${code}). Restart it on your host.`;
+      default: return code ? `Something went wrong (HTTP ${code}).` : 'Something went wrong';
+    }
+  }
 }
 
 // Public site settings (contact number, program info). Falls back to defaults so the header contact icon always works.
@@ -184,3 +199,28 @@ export async function copyText(t: string): Promise<boolean> {
   }
 }
 export const daysLeft = (d: string | Date | null | undefined) => (d ? Math.max(0, Math.ceil((+new Date(d) - Date.now()) / 864e5)) : 0);
+
+/**
+ * Shrinks a photo in the browser before it is uploaded: at most `maxW` px wide, saved as JPEG (or WEBP/PNG kept as they are when already small).
+ * Big phone photos (4 to 12 MB, sometimes HEIC) are the usual reason an upload fails on a server with a small body limit. If anything goes wrong the original file is returned.
+ */
+export async function shrinkImage(file: File, maxW = 1920, quality = 0.85, maxBytes = 0): Promise<File> {
+  try {
+    if (!file.type.startsWith('image/')) return file;
+    const limit = maxBytes || 700 * 1024;
+    if (file.size <= limit && /^image\/(jpeg|png|webp)$/.test(file.type)) return file;
+    const bmp = await createImageBitmap(file);
+    let w0 = maxW, q = quality, blob: Blob | null = null;
+    // Try smaller sizes and lower quality until the file fits under `maxBytes` (a web server in front of the API may accept only about 1 MB).
+    for (let n = 0; n < 6; n++) {
+      const k = Math.min(1, w0 / bmp.width); const w = Math.round(bmp.width * k), h = Math.round(bmp.height * k);
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const g = c.getContext('2d'); if (!g) return file; g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(bmp, 0, 0, w, h);
+      blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/jpeg', q));
+      if (!blob || !maxBytes || blob.size <= maxBytes) break;
+      q = Math.max(0.5, q - 0.1); w0 = Math.round(w0 * 0.85);
+    }
+    if (!blob || (!maxBytes && blob.size >= file.size && /^image\/(jpeg|webp)$/.test(file.type))) return file;
+    return new File([blob], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
+  } catch { return file; }
+}

@@ -2,7 +2,7 @@ import { Component, inject, signal, OnInit, OnDestroy, Output, EventEmitter } fr
 import { LucideAngularModule } from 'lucide-angular';
 import { COMMON } from '../../shared/common';
 import { ModalComponent } from '../../shared/ui';
-import { Api, ToastService, inr, toPaise, fileUrl } from '../../core/core';
+import { Api, ToastService, inr, toPaise, fileUrl, shrinkImage } from '../../core/core';
 import { Confirm } from '../../shared/ui';
 
 const blankProduct = () => ({ id: '', name: '', description: '', category: '', unit: '', price: null as any, mrp: null as any, trackStock: false, stock: 0 as any, business: '', status: 'active', images: [] as string[] });
@@ -74,9 +74,11 @@ export class PartnerProductsSection implements OnInit {
     if (!(await this.confirm.ask('Delete this product?', `${p.name} will be removed. Past orders keep their details.`, true))) return;
     this.api.del<any>(`/partner/products/${p.id}`).subscribe({ next: () => { this.toast.ok('Product deleted'); this.load(); this.changed.emit(); }, error: (e) => this.toast.err(e) });
   }
-  pickImgs(e: Event, x: any) {
-    const el = e.target as HTMLInputElement; const list = Array.from(el.files || []); el.value = ''; if (!list.length) return;
+  async pickImgs(e: Event, x: any) {
+    const el = e.target as HTMLInputElement; let list = Array.from(el.files || []); el.value = ''; if (!list.length) return;
     const room = 4 - x.images.length; if (list.length > room) return this.toast.err(`You can add ${room} more photo${room === 1 ? '' : 's'}`);
+    if (list.some((f) => !/^image\/(png|jpeg|webp)$/.test(f.type))) return this.toast.err('Photos must be JPG, PNG or WEBP');
+    list = await Promise.all(list.map((f) => shrinkImage(f)));
     if (list.some((f) => !/^image\/(png|jpeg|webp)$/.test(f.type) || f.size > 5 * 1024 * 1024)) return this.toast.err('Photos must be JPG, PNG or WEBP, under 5 MB each');
     const fd = new FormData(); list.forEach((f) => fd.append('images', f)); this.imgBusy.set(true);
     this.api.post<any>(`/partner/products/${x.id}/images`, fd).subscribe({ next: (p) => { this.imgBusy.set(false); this.f.set({ ...x, images: p.images }); this.toast.ok('Photo added'); this.load(); }, error: (e) => { this.imgBusy.set(false); this.toast.err(e); } });
@@ -95,7 +97,7 @@ export class PartnerProductsSection implements OnInit {
       <p class="sm" style="margin:0"><b>{{o.customerName}}</b> · <a class="mono" [href]="'tel:+91' + o.mobile">{{o.mobile}}</a></p>
       <p class="sm" style="margin:0">{{o.address}}</p>
       @if (o.location?.lat != null) { <a class="sm" target="_blank" rel="noopener" [href]="'https://www.google.com/maps/search/?api=1&query=' + o.location.lat + ',' + o.location.lng"><lucide-icon name="map-pin" [size]="13"/> Open delivery location in Maps</a> }
-      <div class="its">@for (i of o.items; track $index) { <div class="row between sm"><span>{{i.name}} × {{i.qty}}</span><span>{{inr(i.price * i.qty)}}</span></div> }</div>
+      <div class="its">@for (i of o.items; track $index) { <div class="oi">@if (i.image) { <a [href]="file(i.image)" target="_blank" rel="noopener" aria-label="Open product photo"><img [src]="file(i.image)" [alt]="i.name" loading="lazy"></a> } @else { <div class="noimg sm-img"><lucide-icon name="package" [size]="18"/></div> }<div class="grow"><div class="strong sm">{{i.name}}</div><div class="muted sm">{{inr(i.price)}} × {{i.qty}}{{i.unit ? ' · ' + i.unit : ''}}</div></div><b class="sm">{{inr(i.price * i.qty)}}</b></div> }</div>
       <div class="row between"><span class="muted sm">{{o.createdAt | date:'d MMM, h:mm a'}} · {{o.businessName}}</span><b>{{inr(o.total)}}</b></div>
       @if (o.note) { <p class="sm" style="margin:0">Customer note: {{o.note}}</p> }
       @if (o.remarks) { <p class="sm muted" style="margin:0">Your note: {{o.remarks}}</p> }
@@ -108,10 +110,10 @@ export class PartnerProductsSection implements OnInit {
           @if (o.next.includes('cancelled')) { <button type="button" class="btn btn-danger btn-sm" (click)="act(o, 'cancelled')">Cancel and refund</button> }</div> }
     </article> }</div> }`,
   styles: [`.chips{display:flex;flex-wrap:wrap;gap:8px}.btn-chip{cursor:pointer;font:inherit;font-weight:600;font-size:.82rem}.btn-chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}.chip{background:var(--bg);border:1px solid var(--border);padding:5px 11px;border-radius:99px}
-  .oz{padding:16px 18px;display:grid;gap:6px;align-content:start}.its{display:grid;gap:3px;border-top:1px dashed var(--border);border-bottom:1px dashed var(--border);padding:6px 0}`] })
+  .oz{padding:16px 18px;display:grid;gap:6px;align-content:start}.oi{display:flex;align-items:center;gap:10px}.oi img,.sm-img{width:52px;height:52px;border-radius:10px;object-fit:cover;flex:none;display:block}.sm-img{background:var(--bg);display:grid;place-content:center;color:var(--muted)}.its{display:grid;gap:8px;border-top:1px dashed var(--border);border-bottom:1px dashed var(--border);padding:6px 0}`] })
 export class PartnerOrdersSection implements OnInit, OnDestroy {
   private api = inject(Api); private toast = inject(ToastService); private confirm = inject(Confirm);
-  items = signal<any[]>([]); filter = signal(''); note: Record<string, string> = {}; inr = inr; private timer: any;
+  items = signal<any[]>([]); filter = signal(''); note: Record<string, string> = {}; inr = inr; file = fileUrl; private timer: any;
   @Output() changed = new EventEmitter<void>();
   filters = [{ v: '', t: 'All' }, { v: 'new', t: 'New' }, { v: 'accepted', t: 'Accepted' }, { v: 'ready', t: 'Ready' }, { v: 'delivered', t: 'Delivered' }, { v: 'cancelled', t: 'Cancelled' }];
   shown = () => this.items().filter((o) => !this.filter() || o.status === this.filter());

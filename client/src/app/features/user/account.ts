@@ -1,5 +1,6 @@
 import { Component, inject, signal, OnInit } from '@angular/core';
 import { FormBuilder, Validators } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { Api, Auth, ToastService, inr, copyText, fileUrl } from '../../core/core';
 import { Confirm } from '../../shared/ui';
 import { COMMON, showErr } from '../../shared/common';
@@ -157,4 +158,17 @@ export class NotificationsPage implements OnInit {
   api = inject(Api); items = signal<any[]>([]); loading = signal(true);
   ngOnInit() { this.api.get<any[]>('/notifications').subscribe({ next: (r) => { this.items.set(r); this.loading.set(false); }, error: () => this.loading.set(false) }); }
   readAll() { this.api.post('/notifications/read-all').subscribe(() => this.items.update((a) => a.map((n) => ({ ...n, read: true })))); }
+}
+
+/* ===================== VENDOR / PARTNER NOTIFICATIONS ===================== */
+@Component({ standalone: true, imports: COMMON, template: `
+  <div class="container pg"><div class="page-head"><h2>Notifications</h2><button type="button" class="btn btn-ghost btn-sm" (click)="readAll()">Mark all read</button></div>
+  @if (loading()) { <app-skeleton [n]="4"/> } @else if (!items().length) { <div class="card"><app-empty title="You're all caught up" text="Payments, orders, bookings and admin updates will appear here."/></div> }
+  @else { <div class="card" style="padding:6px 18px">@for (n of items(); track n._id) { <a class="n" [class.un]="!n.read" [routerLink]="n.link || null"><div class="dot"></div><div class="grow"><div class="strong">{{n.title}}</div><div class="sm muted">{{n.body}}</div></div><div class="sm muted">{{n.createdAt | date:'d MMM, h:mm a'}}</div></a> }</div> }</div>`,
+  styles: [`.n{display:flex;gap:14px;align-items:center;padding:14px 0;border-bottom:1px solid var(--border);color:inherit;text-decoration:none}.n:last-child{border:0}.dot{width:9px;height:9px;border-radius:50%;background:transparent;flex:none}.un .dot{background:var(--gold)}`] })
+export class PortalNotificationsPage implements OnInit {
+  api = inject(Api); route = inject(ActivatedRoute); items = signal<any[]>([]); loading = signal(true);
+  private base() { return '/' + (this.route.snapshot.data['kind'] || 'partner') + '/notifications'; }
+  ngOnInit() { this.api.get<any[]>(this.base()).subscribe({ next: (r) => { this.items.set(r); this.loading.set(false); }, error: () => this.loading.set(false) }); }
+  readAll() { this.api.post(this.base() + '/read-all').subscribe(() => this.items.update((a) => a.map((n) => ({ ...n, read: true })))); }
 }

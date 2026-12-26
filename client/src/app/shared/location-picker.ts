@@ -18,11 +18,11 @@ export interface LatLng { lat: number; lng: number; }
     @if (value) { <button type="button" class="btn btn-ghost btn-sm" (click)="set(null)"><lucide-icon name="trash-2" [size]="15"/> Remove pin</button> }
     <span class="sm muted">{{value ? 'Pin set: ' + value.lat + ', ' + value.lng : 'No pin yet'}}</span>
     @if (value && acc() !== null) { <span class="q" [class.good]="acc()! <= 50" [class.fair]="acc()! > 50 && acc()! <= 200" [class.poor]="acc()! > 200">{{acc()! <= 50 ? 'Exact' : acc()! <= 200 ? 'Good' : 'Rough'}} · about {{acc()}} m</span> }</div>
-  @if (value && acc() !== null && acc()! > 100) { <p class="sm muted mb">This reading is rough. For the exact spot, use a phone with GPS on and stand at the place, or drag the pin on the map.</p> }
+  @if (value && acc() !== null && acc()! > 100) { <p class="sm muted mb">This reading is rough (the blue circle shows how far off it could be). Laptops have no GPS. For the exact spot: open this page on your phone with Location on and stand at the place, or switch the map to <b>Satellite</b> and drag the pin onto the building.</p> }
   <div class="field"><label>Paste location from Google Maps (most exact)</label>
     <div class="row" style="gap:8px"><input class="grow" placeholder="12.971599, 77.594566  or a Google Maps link (short links work too)" autocomplete="off" [(ngModel)]="ll" [ngModelOptions]="{standalone: true}" (keydown.enter)="$event.preventDefault(); usePasted()"><button type="button" class="btn btn-gold btn-sm" (click)="usePasted()">Set pin</button></div>
     <span class="hint">On a computer: open maps.google.com, right-click the place and click the numbers at the top of the menu to copy them. On a phone: press and hold on the place, then copy the numbers.</span></div>
-  <app-map [pick]="true" [point]="value" (picked)="set($event); acc.set(null)"/>`,
+  <app-map [pick]="true" [point]="value" [accuracy]="acc()" (picked)="set($event); acc.set(null)"/>`,
   styles: [`.q{font-size:.76rem;font-weight:700;border-radius:99px;padding:2px 9px;border:1px solid var(--border)}.q.good{background:#E8F7EE;color:#14532D;border-color:#A8DDBC}.q.fair{background:#FFF6E0;color:#6B4E00;border-color:#F1D48A}.q.poor{background:#FDECEA;color:#8A1F11;border-color:#F3B7AF}`],
 })
 export class LocationPickerComponent implements OnDestroy {
@@ -45,7 +45,7 @@ export class LocationPickerComponent implements OnDestroy {
     this.stopLocate(); this.locating.set(true); this.acc.set(null); let best: GeolocationPosition | null = null;
     const finish = () => {
       this.stopLocate();
-      if (!best) return this.toast.err('Could not get your location. Tap the map to place the pin.');
+      if (!best) return void this.byInternet();
       const a = Math.round(best.coords.accuracy);
       if (a > 500) this.toast.err(`Your device gave only an approximate place (about ${a} m). Use "Find my address on map", paste a Google Maps location, or drag the pin.`);
       else this.toast.ok(`Location set (accurate to about ${a} m). You can still drag the pin.`);
@@ -53,14 +53,27 @@ export class LocationPickerComponent implements OnDestroy {
     };
     this.watch = navigator.geolocation.watchPosition((p) => {
       if (!best || p.coords.accuracy < best.coords.accuracy) { best = p; this.set({ lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6) }); this.acc.set(Math.round(p.coords.accuracy)); }
-      if (p.coords.accuracy <= 25) finish();
+      if (p.coords.accuracy <= 15) finish();
     }, (e) => {
       if (best) return finish();
       this.stopLocate();
+      if (e.code !== 1) return void this.byInternet();
       this.toast.err(e.code === 1 ? 'Location access is blocked. Tap the lock icon next to the web address, allow Location, then try again. Or tap the map.'
         : e.code === 2 ? 'Your device could not find its position. Turn on GPS or Wi-Fi, or tap the map.' : 'Finding your location took too long. Try again, or tap the map.');
-    }, { enableHighAccuracy: true, timeout: 25000, maximumAge: 0 });
-    this.stopT = setTimeout(finish, 20000);
+    }, { enableHighAccuracy: true, timeout: 35000, maximumAge: 0 });
+    this.stopT = setTimeout(finish, 30000);
+  }
+  /** Last resort when the device gives no GPS (common on laptops): place the pin from the internet connection. City level only. */
+  async byInternet() {
+    this.locating.set(true);
+    try {
+      const r = await fetch('https://ipwho.is/', { headers: { Accept: 'application/json' } });
+      const j: any = r.ok ? await r.json() : null;
+      if (!j || j.success === false || !isFinite(+j.latitude) || !isFinite(+j.longitude)) throw new Error('none');
+      this.set({ lat: +(+j.latitude).toFixed(6), lng: +(+j.longitude).toFixed(6) }); this.acc.set(5000);
+      this.toast.ok('Your device could not give GPS, so the pin is placed from your internet connection (about your city only). Drag the pin to your exact spot, or paste a Google Maps location.');
+    } catch { this.toast.err('Could not find your location. Paste a Google Maps location below, use "Find my address on map", or tap the map.'); }
+    finally { this.locating.set(false); }
   }
   async findAddress() {
     const parts = this.addressParts.map((x) => (x || '').trim()).filter(Boolean);
