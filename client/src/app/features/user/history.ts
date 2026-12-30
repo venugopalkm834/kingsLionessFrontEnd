@@ -19,7 +19,7 @@ const TABS: [string, string, string][] = [['transactions', 'All transactions', '
             <div class="grow"><b style="text-transform:capitalize">{{t.type.replace('_', ' ')}}</b><div class="sm muted">{{t.note}}</div><div class="sm muted">{{t.createdAt | date:'d MMM yyyy, h:mm a'}} · Ref {{t.reference}}</div></div>
             <div class="right"><b class="mono" [style.color]="t.direction === 'credit' ? 'var(--success)' : 'var(--danger)'">{{t.direction === 'credit' ? '+' : '−'}}{{inr(t.amount)}}</b><div class="sm muted mono">Bal {{inr(t.balanceAfter)}}</div></div></div> }</div> }
         @case ('deposits') { <div class="tbl-wrap"><table class="stack-m"><thead><tr><th>Date</th><th>Amount</th><th>Method</th><th>Wallet</th><th>Transaction ID</th><th>Receipt</th><th>Status</th><th>Remarks</th></tr></thead><tbody>
-          @for (d of items(); track d._id) { <tr><td data-l="Date">{{d.createdAt | date:'d MMM yyyy, h:mm a'}}</td><td data-l="Amount"><b>{{inr(d.amount)}}</b></td><td data-l="Method">{{d.method}}</td><td data-l="Wallet" style="text-transform:capitalize">{{d.target || 'principal'}}</td><td data-l="Transaction ID" class="mono">{{d.txnRef}}</td>
+          @for (d of items(); track d._id) { <tr><td data-l="Date">{{d.createdAt | date:'d MMM yyyy, h:mm a'}}</td><td data-l="Amount"><b>{{inr(d.amount)}}</b></td><td data-l="Method">{{d.method}}</td><td data-l="Wallet">{{d.target === 'earned' ? 'Easy rent wallet' : 'Franchise partner wallet'}}</td><td data-l="Transaction ID" class="mono">{{d.txnRef}}</td>
             <td data-l="Receipt">@if (d.proof) { <a [href]="file(d.proof)" target="_blank" rel="noopener">View</a> } @else { <span class="muted">—</span> }</td><td data-l="Status"><app-badge [v]="d.status"/></td><td data-l="Remarks">{{d.remarks || '—'}}</td></tr> }</tbody></table></div> }
         @case ('withdrawals') { <div class="tbl-wrap"><table class="stack-m"><thead><tr><th>Date</th><th>Amount</th><th>Fees</th><th>You receive</th><th>Bank</th><th>Status</th><th>Remarks</th></tr></thead><tbody>
           @for (w of items(); track w._id) { <tr><td data-l="Date">{{w.createdAt | date:'d MMM yyyy, h:mm a'}}</td><td data-l="Amount"><b>{{inr(w.amount)}}</b></td>
@@ -27,13 +27,13 @@ const TABS: [string, string, string][] = [['transactions', 'All transactions', '
             <td data-l="Bank">{{w.bank?.bankName || '—'}}@if (w.bank?.last4) { <span class="muted"> ••••{{w.bank.last4}}</span> }</td><td data-l="Status"><app-badge [v]="w.status"/></td><td data-l="Remarks">{{w.remarks || '—'}}</td></tr> }</tbody></table></div> }
         @case ('transfers') { <div class="card list">@for (t of items(); track t._id) {
           <div class="row-i"><div class="ti" [class.dr]="t.direction === 'sent'"><lucide-icon [name]="t.direction === 'sent' ? 'arrow-up-right' : 'arrow-down-left'" [size]="16"/></div>
-            <div class="grow"><b>{{t.direction === 'sent' ? 'Sent to ' + t.to?.name : 'Received from ' + t.from?.name}}</b><div class="sm muted">{{t.direction === 'sent' ? t.to?.userId : t.from?.userId}} · Earned income</div>
+            <div class="grow"><b>{{t.direction === 'sent' ? 'Sent to ' + t.to?.name : 'Received from ' + t.from?.name}}</b><div class="sm muted">{{t.direction === 'sent' ? t.to?.userId : t.from?.userId}} · Easy rent wallet</div>
               <div class="sm muted">{{t.createdAt | date:'d MMM yyyy, h:mm a'}} · Ref {{t.reference}}</div>@if (t.remarks) { <div class="sm muted">{{t.remarks}}</div> }</div>
             <div class="right"><b class="mono" [style.color]="t.direction === 'sent' ? 'var(--danger)' : 'var(--success)'">{{t.direction === 'sent' ? '−' : '+'}}{{inr(t.amount)}}</b><div><app-badge [v]="t.status === 'completed' ? 'approved' : t.status"/></div></div></div> }</div> }
-        @case ('daily') { <div class="tbl-wrap"><table class="stack-m"><thead><tr><th>Date</th><th>Basis</th><th>Daily %</th><th>Credited</th></tr></thead><tbody>
-          @for (r of items(); track r._id) { <tr><td data-l="Date">{{r.date}}</td><td data-l="Basis">{{inr(r.basis)}}</td><td data-l="Daily %">{{r.ratePercent}}%</td><td data-l="Credited"><b style="color:var(--success)">+{{inr(r.amount)}}</b></td></tr> }</tbody></table></div> }
-        @case ('monthly') { <div class="tbl-wrap"><table class="stack-m"><thead><tr><th>Month</th><th>Principal</th><th>%</th><th>Credited</th></tr></thead><tbody>
-          @for (r of items(); track r._id) { <tr><td data-l="Month">{{r.month}}</td><td data-l="Principal">{{inr(r.basis)}}</td><td data-l="%">{{r.percent}}%</td><td data-l="Credited"><b style="color:var(--success)">+{{inr(r.amount)}}</b></td></tr> }</tbody></table></div> }
+        @case ('daily') { <div class="tbl-wrap"><table class="stack-m"><thead><tr><th>Date</th><th>Daily %</th><th>Credited</th></tr></thead><tbody>
+          @for (r of items(); track r._id) { <tr><td data-l="Date">{{r.date}}</td><td data-l="Daily %">{{r.ratePercent}}%</td><td data-l="Credited"><b style="color:var(--success)">+{{inr(r.amount)}}</b></td></tr> }</tbody></table></div> }
+        @case ('monthly') { <div class="tbl-wrap"><table class="stack-m"><thead><tr><th>Month</th><th>%</th><th>Credited</th></tr></thead><tbody>
+          @for (r of items(); track r._id) { <tr><td data-l="Month">{{r.month}}</td><td data-l="%">{{r.percent}}%</td><td data-l="Credited"><b style="color:var(--success)">+{{inr(r.amount)}}</b></td></tr> }</tbody></table></div> }
       }
       <app-pager [page]="page()" [limit]="10" [total]="total()" (go)="load($event)"/> }
   </div>`,

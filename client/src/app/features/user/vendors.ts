@@ -37,11 +37,11 @@ import { Api, ToastService, VendorAuth, Auth, fileUrl, inr, toPaise } from '../.
   <app-modal [open]="!!pay()" [title]="receipt() ? 'Payment receipt' : 'Pay ' + (pay()?.companyName || '')" (close)="closePay()">
     @if (receipt(); as r) {
       <div style="text-align:center"><h3>Payment sent</h3><div class="mono" style="font-size:1.6rem;font-weight:800;margin:6px 0">{{inr(r.amount)}}</div><p class="sm muted">Paid to {{r.recipientName}} ({{r.toUserId}}). The vendor has received it in their wallet.</p></div>
-      <dl class="dl mt mb"><dt>Reference</dt><dd class="mono">{{r.reference}}</dd><dt>From</dt><dd>Earned income</dd>@if (r.note) { <dt>Note</dt><dd>{{r.note}}</dd> }</dl>
+      <dl class="dl mt mb"><dt>Reference</dt><dd class="mono">{{r.reference}}</dd><dt>From</dt><dd>Easy rent wallet</dd>@if (r.note) { <dt>Note</dt><dd>{{r.note}}</dd> }</dl>
       <button type="button" class="btn btn-ghost btn-block" (click)="closePay()">Done</button>
     } @else { @if (pay(); as v) {
       <div class="card" style="padding:12px 14px;margin-bottom:12px"><b>{{v.companyName}}</b><div class="sm muted">Vendor ID <span class="mono">{{v.vendorId}}</span> · {{v.name}}</div></div>
-      <p class="sm muted mb">Paid from your <b>earned income</b>{{earned() === null ? '' : ' (available ' + inr(earned()!) + ')'}}. The vendor receives it immediately.</p>
+      <p class="sm muted mb">Paid from your <b>Easy rent wallet</b>{{earned() === null ? '' : ' (available ' + inr(earned()!) + ')'}}. The vendor receives it immediately.</p>
       <div class="field"><label for="p-a">Amount (₹)</label><input id="p-a" type="number" inputmode="decimal" min="1" [(ngModel)]="amount"></div>
       <div class="field"><label for="p-n">Note (optional)</label><input id="p-n" maxlength="200" [(ngModel)]="note" placeholder="e.g. Order or booking number"></div>
       @if (!confirmed()) { <button type="button" class="btn btn-primary btn-block" (click)="review()">Review payment</button> }
@@ -78,7 +78,7 @@ export class VendorsPage implements OnInit, OnDestroy {
   closePay() { this.pay.set(null); this.receipt.set(null); }
   review() {
     const a = this.cents(); if (!(a >= 1)) return this.toast.err('Enter the amount');
-    if (this.earned() !== null && a > this.earned()!) return this.toast.err('More than your available earned income');
+    if (this.earned() !== null && a > this.earned()!) return this.toast.err('More than your available Easy rent wallet balance');
     this.confirmed.set(true);
   }
   send(v: any) {

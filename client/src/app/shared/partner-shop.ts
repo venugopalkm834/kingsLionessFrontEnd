@@ -25,9 +25,9 @@ import { LocationPickerComponent, LatLng } from './location-picker';
         <div class="field"><label>Delivery location <span class="muted">(use your current location, or drop a pin)</span></label>
           <app-location-picker [(value)]="loc" [addressParts]="[f.address]" [wantAddress]="true" resolveUrl="/resolve-map-link" (addressFound)="onFound($event)"/></div>
         <div class="field"><label for="ps-n">Note for the partner <span class="muted">(optional)</span></label><textarea id="ps-n" style="min-height:56px" maxlength="300" [(ngModel)]="f.note"></textarea></div>
-        <div class="wbal" [class.low]="short()"><span>Your earning wallet balance</span><b class="mono">{{earned() === null ? '…' : inr(earned()!)}}</b></div>
-        @if (short()) { <p class="sm" style="margin:6px 0;color:var(--danger,#b91c1c)"><b>Not enough balance.</b> You need {{inr(total() - earned()!)}} more in your earned income. <a routerLink="/wallet" (click)="close()">Open wallet</a></p> }
-        @else { <p class="muted sm">The amount is taken from your wallet's earned balance and goes straight into the partner's wallet. After paying you will have {{earned() === null ? '…' : inr(earned()! - total())}} left.</p> }
+        <div class="wbal" [class.low]="short()"><span>Your Easy rent wallet balance</span><b class="mono">{{earned() === null ? '…' : inr(earned()!)}}</b></div>
+        @if (short()) { <p class="sm" style="margin:6px 0;color:var(--danger,#b91c1c)"><b>Not enough balance.</b> You need {{inr(total() - earned()!)}} more in your Easy rent wallet. <a routerLink="/wallet" (click)="close()">Open wallet</a></p> }
+        @else { <p class="muted sm">The amount is taken from your Easy rent wallet and goes straight into the partner's wallet. After paying you will have {{earned() === null ? '…' : inr(earned()! - total())}} left.</p> }
         <div class="row wrap" style="gap:8px"><button type="button" class="btn btn-gold" [disabled]="busy() || short()" (click)="place()">{{busy() ? 'Placing…' : 'Pay ' + inr(total()) + ' and place order'}}</button><button type="button" class="btn btn-ghost" (click)="step.set('shop')">Back</button></div>
       } @else {
         @if (view(); as v) {
@@ -164,13 +164,13 @@ export class PartnerShopComponent {
         <p class="muted sm">Reference <span class="mono">{{d.reference}}</span>@if (d.bookingId) { · for booking <span class="mono">{{d.bookingId}}</span> }. It is in your wallet statement and in the partner's wallet.</p>
         <button type="button" class="btn btn-gold" (click)="close()">Done</button>
       } @else {
-        <p class="muted sm mb">The money moves from your wallet's earned balance into the partner's wallet right away. Check the name before you pay.</p>
-        <div class="wbal" [class.low]="short()"><span>Your earning wallet balance</span><b class="mono">{{earned() === null ? '…' : inr(earned()!)}}</b></div>
+        <p class="muted sm mb">The money moves from your Easy rent wallet into the partner's wallet right away. Check the name before you pay.</p>
+        <div class="wbal" [class.low]="short()"><span>Your Easy rent wallet balance</span><b class="mono">{{earned() === null ? '…' : inr(earned()!)}}</b></div>
         <div class="field"><label for="pp-a">Amount (₹)</label><input id="pp-a" type="number" inputmode="decimal" min="1" [(ngModel)]="amt" placeholder="e.g. 500"></div>
         @if (bookings().length) { <div class="field"><label for="pp-b">For which booking? <span class="muted">(optional)</span></label>
           <select id="pp-b" [(ngModel)]="bookingId"><option value="">No booking, just pay</option>@for (b of bookings(); track b.bookingId) { <option [value]="b.bookingId">{{b.bookingId}} · {{b.status}}</option> }</select></div> }
         <div class="field"><label for="pp-n">Note <span class="muted">(optional)</span></label><input id="pp-n" maxlength="200" [(ngModel)]="note" placeholder="e.g. advance for repair"></div>
-        @if (short()) { <p class="sm" style="margin:0 0 8px;color:var(--danger,#b91c1c)"><b>Not enough balance.</b> Your earned income is {{inr(earned()!)}}. Enter a smaller amount.</p> }
+        @if (short()) { <p class="sm" style="margin:0 0 8px;color:var(--danger,#b91c1c)"><b>Not enough balance.</b> Your Easy rent wallet balance is {{inr(earned()!)}}. Enter a smaller amount.</p> }
         <button type="button" class="btn btn-gold btn-block" [disabled]="busy() || short()" (click)="pay()">{{busy() ? 'Sending…' : 'Pay now'}}</button>
       } }
   </app-modal>`,

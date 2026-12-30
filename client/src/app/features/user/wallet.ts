@@ -11,32 +11,31 @@ import { COMMON, showErr } from '../../shared/common';
         <div class="grow"><div class="uname">{{me()?.name}}</div><div class="lbl">Available balance</div><div class="bal mono">{{inr(d().wallet.balance)}}</div>
           <div class="row wrap" style="gap:8px"><span class="wid">User ID <b>{{me()?.userId}}</b></span><button type="button" class="cp" (click)="copy(me()?.userId)"><lucide-icon name="copy" [size]="14"/> Copy</button></div></div>
         <div class="today"><small>Earning per day</small><b class="mono">{{inr(d().earning.perDay)}}</b>
-          <small>{{d().settings.dailyPercent | number:'1.2-4'}}% a day on {{d().earning.baseKey === 'deposit' ? 'each deposit' : 'your ' + baseLabel()}} ({{inr(d().earning.baseAmount)}})</small>
+          <small>{{d().settings.dailyPercent | number:'1.2-4'}}% a day on {{d().earning.baseKey === 'deposit' ? 'each deposit' : 'your ' + baseLabel()}}</small>
           @if (d().settings.inputMode === 'monthly') { <small>{{d().settings.monthlyPercent}}% monthly ÷ {{d().earning.baseKey === 'deposit' ? d().earning.planDays + ' days' : d().settings.daysBasis === 'fixed30' ? '30 days' : 'days in the month'}}</small> }
           @if (!d().settings.returnsEnabled) { <small class="warn">Not active yet. This is an estimate.</small> }
-          @else if (!d().earning.qualifies) { <small class="warn">{{d().earning.baseKey === 'deposit' ? 'Earning starts after you make a principal deposit of at least ' + inr(d().earning.minBalance) : 'Minimum ' + inr(d().earning.minBalance) + ' in your ' + baseLabel() + ' to qualify'}}</small> }
+          @else if (!d().earning.qualifies) { <small class="warn">{{d().earning.baseKey === 'deposit' ? 'Earning starts after you add to your Franchise partner wallet at least ' + inr(d().earning.minBalance) : 'Minimum ' + inr(d().earning.minBalance) + ' in your ' + baseLabel() + ' to qualify'}}</small> }
           <small>{{d().earning.baseKey === 'deposit' ? 'Per ' + d().earning.planDays + ' days about' : 'Per month about'}} {{inr(d().earning.perMonth)}} · Earned so far {{inr(d().earning.totalEarned)}}</small>
         </div>
       </div>
       <div class="refinc"><div class="sm lb">Referral commission</div>
         @if (d().referralIncome.display === 'daily') { <div class="rv"><b class="mono">{{inr(d().referralIncome.today)}}</b><span>today</span></div><div class="sm muted">Overall: <b class="mono">{{inr(d().referralIncome.total)}}</b></div> }
         @else { <div class="rv"><b class="mono">{{inr(d().referralIncome.total)}}</b><span>overall</span></div><div class="sm muted">Today: <b class="mono">{{inr(d().referralIncome.today)}}</b></div> }</div>
-      @if (d().earning.baseKey === 'deposit' && d().earning.plans.length) { <div class="card plans"><h3 class="mb">Your earning plans</h3><p class="muted sm mb">Every principal deposit earns every day for {{d().earning.planDays}} days, counted from the day it was approved.</p>
-        @for (p of d().earning.plans; track p._id) { <div class="plan"><div class="row between"><b class="mono">{{inr(p.principal)}}</b><span class="sm muted">{{p.status === 'done' ? 'Completed' : 'Day ' + p.paidDays + ' of ' + p.days}}</span></div>
+      @if (d().earning.baseKey === 'deposit' && d().earning.plans.length) { <div class="card plans"><h3 class="mb">Your earning plans</h3><p class="muted sm mb">Every Franchise partner wallet deposit earns every day for {{d().earning.planDays}} days, counted from the day it was approved.</p>
+        @for (p of d().earning.plans; track p._id; let i = $index) { <div class="plan"><div class="row between"><b>Plan {{i + 1}}</b><span class="sm muted">{{p.status === 'done' ? 'Completed' : 'Day ' + p.paidDays + ' of ' + p.days}}</span></div>
           <div class="bar" role="progressbar" [attr.aria-valuenow]="p.paidDays" aria-valuemin="0" [attr.aria-valuemax]="p.days"><i [style.width.%]="p.paidDays / p.days * 100"></i></div>
           <div class="row between sm muted"><span>Started {{p.startDate | date:'d MMM y'}} · ends {{p.endDate | date:'d MMM y'}}</span><span>{{p.status === 'done' ? '' : inr(p.perDay) + ' a day · '}}Earned {{inr(p.totalPaid)}}</span></div></div> }</div> }
       <div class="split">
-        <div><small>Principal</small><b class="mono">{{inr(d().wallet.principal)}}</b></div>
-        <div><small>Earned income</small><b class="mono">{{inr(d().wallet.earned)}}</b></div>
+        <div><small>Easy rent wallet</small><b class="mono">{{inr(d().wallet.earned)}}</b></div>
         <div class="hl"><small>Withdrawable now</small><b class="mono">{{inr(d().lock.withdrawable)}}</b></div>
       </div>
     </section>
 
     @if (d().settings.principalLock.enabled) {
       <div class="lockbar" [class.open]="!d().lock.locked"><lucide-icon [name]="d().lock.locked ? 'lock' : 'lock-open'" [size]="20"/>
-        <div>@if (d().lock.locked) { <b>Principal is locked</b>
-            <span> @if (d().lock.unlockAt) { until {{d().lock.unlockAt | date:'d MMM y'}} ({{days(d().lock.unlockAt)}} days left) } @else { until the administrator sets an unlock date }. Only your earned income, {{inr(d().wallet.earned)}}, can be withdrawn right now.</span> }
-          @else { <b>Principal unlocked</b><span> Your full balance can be withdrawn.</span> }</div></div>
+        <div>@if (d().lock.locked) { <b>Franchise partner wallet is locked</b>
+            <span> @if (d().lock.unlockAt) { until {{d().lock.unlockAt | date:'d MMM y'}} ({{days(d().lock.unlockAt)}} days left) } @else { until the administrator sets an unlock date }. Only your Easy rent wallet, {{inr(d().wallet.earned)}}, can be withdrawn right now.</span> }
+          @else { <b>Franchise partner wallet unlocked</b><span> Your full balance can be withdrawn.</span> }</div></div>
     }
 
     <div class="grid g4 keep acts mt">
@@ -60,13 +59,13 @@ import { COMMON, showErr } from '../../shared/common';
 
       <div class="card"><div class="card-h"><h3>Daily earning</h3><app-badge [v]="d().settings.returnsEnabled ? 'active' : 'suspended'"/></div>
         @if (d().settings.returnsEnabled) {
-          <p class="sm">Daily earning rate <b>{{d().settings.dailyPercent | number:'1.2-4'}}%</b>@if (d().settings.inputMode === 'monthly') { (from {{d().settings.monthlyPercent}}% monthly) }, credited to your earned income each day on your {{info()?.returns?.base === 'balance' ? 'balance' : 'principal'}}.</p>
+          <p class="sm">Daily earning rate <b>{{d().settings.dailyPercent | number:'1.2-4'}}%</b>@if (d().settings.inputMode === 'monthly') { (from {{d().settings.monthlyPercent}}% monthly) }, credited to your Easy rent wallet each day on your {{info()?.returns?.base === 'balance' ? 'balance' : 'Franchise partner wallet'}}.</p>
           <p class="sm muted" style="margin-top:6px">Example: ₹10,000 × {{d().settings.dailyPercent | number:'1.2-4'}}% ≈ ₹{{10000 * d().settings.dailyPercent / 100 | number:'1.2-2'}} for a day.</p>
         } @else { <p class="sm muted">The daily returns program is currently switched off by the administrator.</p> }
-        <div class="mp mt"><div class="row between"><b>Month-end principal return</b><app-badge [v]="d().settings.principalReturn.enabled ? 'active' : 'suspended'"/></div>
-          @if (d().settings.principalReturn.enabled) { <p class="sm" style="margin-top:6px"><b>{{d().settings.principalReturn.percent}}%</b> of your principal is credited to your earned income at the end of each month (next: {{d().settings.nextMonthEnd | date:'d MMM'}}). Expected on today's principal: <b>{{inr(d().expectedMonthEnd)}}</b>.</p> }
+        <div class="mp mt"><div class="row between"><b>Month-end return</b><app-badge [v]="d().settings.principalReturn.enabled ? 'active' : 'suspended'"/></div>
+          @if (d().settings.principalReturn.enabled) { <p class="sm" style="margin-top:6px"><b>{{d().settings.principalReturn.percent}}%</b> of your Franchise partner wallet is credited to your Easy rent wallet at the end of each month (next: {{d().settings.nextMonthEnd | date:'d MMM'}}). Expected this month: <b>{{inr(d().expectedMonthEnd)}}</b>.</p> }
           @else { <p class="sm muted" style="margin-top:6px">Not active right now.</p> } </div>
-        <div class="note mt"><b>Please read.</b> Returns are an administrator-set program benefit, not a guaranteed investment return. They can change, pause or end, and apply only to eligible balances (minimum {{inr(info()?.returns?.minBalance)}}). Your principal is not protected by this program.</div>
+        <div class="note mt"><b>Please read.</b> Returns are an administrator-set program benefit, not a guaranteed investment return. They can change, pause or end, and apply only to eligible balances (minimum {{inr(info()?.returns?.minBalance)}}). Your Franchise partner wallet is not protected by this program.</div>
         @if (info()?.returns?.conditions) { <p class="sm muted mt">{{info().returns.conditions}}</p> }
         <h3 class="mt mb">Return history</h3>
         @if (!rets().length) { <p class="sm muted">No returns credited yet.</p> }
@@ -103,8 +102,8 @@ import { COMMON, showErr } from '../../shared/common';
       <div class="step mt"><span class="n">2</span><b>After paying, send your deposit request</b></div>
       <form [formGroup]="df" (ngSubmit)="deposit()" novalidate>
         <div class="field"><label>Add this deposit to</label>
-          <div class="seg"><label [class.on]="df.value.target === 'principal'"><input type="radio" formControlName="target" value="principal"> Principal wallet</label><label [class.on]="df.value.target === 'earned'"><input type="radio" formControlName="target" value="earned"> Earning wallet</label></div>
-          <span class="hint">@if (df.value.target === 'principal') { Held as principal. {{lockText()}} } @else { Added to your earned income, which can be withdrawn or transferred. }</span></div>
+          <div class="seg"><label [class.on]="df.value.target === 'principal'"><input type="radio" formControlName="target" value="principal"> Franchise partner wallet</label><label [class.on]="df.value.target === 'earned'"><input type="radio" formControlName="target" value="earned"> Easy rent wallet</label></div>
+          <span class="hint">@if (df.value.target === 'principal') { Added to your Franchise partner wallet. {{lockText()}} } @else { Added to your Easy rent wallet, which can be withdrawn or transferred. }</span></div>
         <div class="field" [class.err]="er(df, 'amount')"><label for="d-amt">Amount (₹)</label><input id="d-amt" type="number" inputmode="decimal" formControlName="amount" min="1"><span class="hint">Minimum {{inr(info()?.wallet?.minDeposit)}}</span><span class="err-t">{{er(df, 'amount') ? 'Enter an amount' : ''}}</span></div>
         @if (payAcc()?.type === 'bank') { <div class="field"><label for="d-met">Payment method</label><select id="d-met" formControlName="method">@for (m of bankMethods(); track m) { <option [value]="m">{{m}}</option> }</select></div> }
         <div class="field" [class.err]="er(df, 'txnRef')"><label for="d-ref">Transaction ID / UTR (required)</label><input id="d-ref" formControlName="txnRef"><span class="err-t">{{er(df, 'txnRef') ? 'Enter the reference number (min 4 characters)' : ''}}</span></div>
@@ -115,7 +114,7 @@ import { COMMON, showErr } from '../../shared/common';
 
   <app-modal [open]="mode() === 'withdraw'" [drawer]="true" title="Withdraw funds" (close)="mode.set('')">
     <div class="note mb">Withdrawable now: <b>{{inr(d()?.lock.withdrawable)}}</b> · Minimum {{inr(d()?.settings.minWithdrawal)}}
-      @if (d()?.lock.locked) { <br>Your principal is locked, so only earned income can be withdrawn. }</div>
+      @if (d()?.lock.locked) { <br>Your Franchise partner wallet is locked, so only your Easy rent wallet can be withdrawn. }</div>
     @if (!banks().length) { <app-empty title="No verified bank account" text="Add a bank account and wait for admin verification."><a routerLink="/banks" class="btn btn-gold btn-sm" (click)="mode.set('')">Manage bank accounts</a></app-empty> }
     @else {
       <form [formGroup]="wf" (ngSubmit)="withdraw()" novalidate>
@@ -133,8 +132,8 @@ import { COMMON, showErr } from '../../shared/common';
 
   <app-modal [open]="mode() === 'transfer'" [drawer]="true" [title]="receipt() ? 'Transfer receipt' : 'Transfer funds'" (close)="mode.set('')">
     @if (receipt(); as r) {
-      <div class="center"><div class="okc"><lucide-icon name="check" [size]="28"/></div><h3>Transfer successful</h3><div class="big mono">{{inr(r.amount)}}</div><p class="sm muted" style="margin-top:6px">Sent instantly. The amount was taken from your earned income and the recipient has received it.</p></div>
-      <dl class="dl mt mb"><dt>To</dt><dd>{{r.recipientName}} ({{r.toUserId}})</dd><dt>From</dt><dd>Earned income</dd><dt>Status</dt><dd>Completed</dd><dt>Reference</dt><dd class="mono">{{r.reference}}</dd><dt>Date</dt><dd>{{r.createdAt | date:'medium'}}</dd>@if (r.note) { <dt>Note</dt><dd>{{r.note}}</dd> }</dl>
+      <div class="center"><div class="okc"><lucide-icon name="check" [size]="28"/></div><h3>Transfer successful</h3><div class="big mono">{{inr(r.amount)}}</div><p class="sm muted" style="margin-top:6px">Sent instantly. The amount was taken from your Easy rent wallet and the recipient has received it.</p></div>
+      <dl class="dl mt mb"><dt>To</dt><dd>{{r.recipientName}} ({{r.toUserId}})</dd><dt>From</dt><dd>Easy rent wallet</dd><dt>Status</dt><dd>Completed</dd><dt>Reference</dt><dd class="mono">{{r.reference}}</dd><dt>Date</dt><dd>{{r.createdAt | date:'medium'}}</dd>@if (r.note) { <dt>Note</dt><dd>{{r.note}}</dd> }</dl>
       <button type="button" class="btn btn-ghost btn-block" (click)="mode.set('')">Done</button>
     } @else {
       <form [formGroup]="tf" (ngSubmit)="lookup()" novalidate>
@@ -144,14 +143,14 @@ import { COMMON, showErr } from '../../shared/common';
           <span class="err-t">{{vErr() ? (tf.value.by === 'mobile' ? 'Enter a valid 10-digit mobile number' : 'User ID looks like KL20260000. Vendor ID looks like KLV1001. Partner ID looks like KLP1001') : lookupErr()}}</span>
           @if (looking()) { <span class="hint">Searching…</span> }
           @if (found(); as f) { <div class="found"><lucide-icon name="check" [size]="16"/> <div><b>{{f.name}}</b><div class="sm muted">{{f.kind === 'partner' ? 'Partner · ' : f.vendor ? 'Vendor · ' : ''}}{{f.userId}}{{f.mobile ? ' · ' + f.mobile : ''}}</div></div></div> }</div>
-        <div class="note mb">Only <b>earned income</b> can be transferred (available: <b>{{inr(d().wallet.earned)}}</b>). Principal cannot be transferred. The recipient receives it immediately.</div>
+        <div class="note mb">Only your <b>Easy rent wallet</b> can be transferred (available: <b>{{inr(d().wallet.earned)}}</b>). The Franchise partner wallet cannot be transferred. The recipient receives it immediately.</div>
         <div class="field" [class.err]="er(tf, 'amount') || aErr()"><label for="t-a">Amount (₹)</label><input id="t-a" type="number" inputmode="decimal" formControlName="amount" (input)="rcpt.set(null)"><span class="err-t">{{aErr()}}</span></div>
         <div class="field"><label for="t-n">Description</label><input id="t-n" formControlName="note"></div>
         @if (!rcpt()) { <button class="btn btn-primary btn-block" [disabled]="busy()">{{busy() ? 'Checking…' : 'Review transfer'}}</button> }
       </form>
       @if (rcpt(); as r) {
         <div class="sum"><div class="row between"><span>Recipient</span><b>{{r.name}}</b></div><div class="row between"><span>{{r.kind === 'partner' ? 'Partner ID' : r.vendor ? 'Vendor ID' : 'User ID'}}</span><b class="mono">{{r.userId}}</b></div>@if (r.mobile) { <div class="row between"><span>Mobile</span><b class="mono">{{r.mobile}}</b></div> }
-          <div class="row between"><span>From</span><b>Earned income</b></div><div class="row between"><span>Delivery</span><b>Instant</b></div>
+          <div class="row between"><span>From</span><b>Easy rent wallet</b></div><div class="row between"><span>Delivery</span><b>Instant</b></div>
           <div class="row between tot"><span>Amount</span><b class="mono">{{inr(tp(tf.value.amount))}}</b></div></div>
         <div class="row mt"><button type="button" class="btn btn-ghost grow" (click)="rcpt.set(null)">Edit</button><button type="button" class="btn btn-gold grow" [disabled]="busy()" (click)="transfer()">{{busy() ? 'Sending…' : 'Send now'}}</button></div> } }
   </app-modal>`,
@@ -198,7 +197,7 @@ export class WalletPage implements OnInit {
 
   bankMethods() { const m = (this.info()?.wallet?.methods || []).filter((x: string) => !/upi/i.test(x)); return m.length ? m : ['Bank Transfer']; }
   pickAcc(a: any) { if (!a) { this.payAcc.set(null); return; } this.payAcc.set(a); this.df.patchValue({ method: a.type === 'upi' ? 'UPI' : this.bankMethods()[0] }); }
-  baseLabel() { const k = this.d()?.earning?.baseKey; return k === 'earned' ? 'earning wallet' : k === 'balance' ? 'total amount' : k === 'deposit' ? 'principal deposits' : 'principal'; }
+  baseLabel() { const k = this.d()?.earning?.baseKey; return k === 'earned' ? 'Easy rent wallet' : k === 'balance' ? 'total amount' : k === 'deposit' ? 'Franchise partner wallet deposits' : 'Franchise partner wallet'; }
   amountP() { return toPaise(this.wf.value.amount); }
   fees() {
     const s = this.d()?.settings; const a = this.amountP(); if (!s) return { tds: 0, service: 0, fee: 0, net: a };
@@ -208,7 +207,7 @@ export class WalletPage implements OnInit {
   wErr() {
     const c = this.wf.controls.amount; if (!(c.touched || c.dirty)) return ''; const a = this.amountP(); const s = this.d()?.settings;
     if (!a) return 'Enter an amount'; if (a < s.minWithdrawal) return `Minimum withdrawal is ${inr(s.minWithdrawal)}`;
-    if (a > this.d().lock.withdrawable) return this.d().lock.locked ? `Only earned income can be withdrawn now: up to ${inr(this.d().lock.withdrawable)}` : `You can withdraw up to ${inr(this.d().lock.withdrawable)}`;
+    if (a > this.d().lock.withdrawable) return this.d().lock.locked ? `Only your Easy rent wallet can be withdrawn now: up to ${inr(this.d().lock.withdrawable)}` : `You can withdraw up to ${inr(this.d().lock.withdrawable)}`;
     return '';
   }
   lockText() {
@@ -249,7 +248,7 @@ export class WalletPage implements OnInit {
     this.timer = setTimeout(() => this.api.get<any>('/wallet/lookup', { by: v.by, value: v.by === 'mobile' ? v.value : v.value.toUpperCase() }).subscribe({
       next: (r) => { this.looking.set(false); if (this.tf.value.value === v.value) this.found.set(r); }, error: (e) => { this.looking.set(false); this.lookupErr.set(e?.error?.message || 'No user found'); } }), 350);
   }
-  aErr() { const amt = toPaise(this.tf.value.amount); if (!this.tf.get('amount')?.touched) return ''; if (!(amt >= 1)) return 'Enter an amount'; return amt > this.d().wallet.earned ? 'More than your available earned income' : ''; }
+  aErr() { const amt = toPaise(this.tf.value.amount); if (!this.tf.get('amount')?.touched) return ''; if (!(amt >= 1)) return 'Enter an amount'; return amt > this.d().wallet.earned ? 'More than your available Easy rent wallet balance' : ''; }
   lookup() {
     this.tf.markAllAsTouched(); if (this.tf.invalid || !this.validVal() || this.aErr()) return;
     if (!this.found()) { this.toast.err(this.lookupErr() || 'Recipient not found yet. Check the details.'); return; }
