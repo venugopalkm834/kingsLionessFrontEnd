@@ -41,7 +41,7 @@ import { Api, Auth, VendorAuth, PartnerAuth, Site, NotifySound, fileUrl } from '
     <div><h4>Contact</h4><a [href]="site.waLink()" target="_blank" rel="noopener"><lucide-icon name="phone" [size]="14"/> {{site.contact().phone}}</a>
       <span><lucide-icon name="mail" [size]="14"/> {{site.contact().email}}</span><span><lucide-icon name="map-pin" [size]="14"/> {{site.contact().address}}</span></div>
     <div><h4>Explore</h4><a routerLink="/" fragment="services">Bookings</a><a routerLink="/vendors">Vendors</a><a routerLink="/partners">Partners</a><a routerLink="/" fragment="about">About Us</a><a routerLink="/login">Login</a><a routerLink="/register">Register</a></div>
-    <div><h4>Wallet notice</h4><p class="fine">Wallet returns and referral rewards, where offered, are program benefits under published terms and are not guaranteed. The Franchise partner wallet may be locked for a period set by the administrator.</p></div></div>
+    <div><h4>Wallet notice</h4><p class="fine">Wallet returns and referral rewards, where offered, are program benefits under published terms and are not guaranteed. The Franchise wallet may be locked for a period set by the administrator.</p></div></div>
     <div class="container copy">© {{year}} Kings Lioness. All rights reserved.</div></footer>
 
   @if (auth.me()?.role === 'user') { <nav class="bottom" aria-label="Quick navigation">
